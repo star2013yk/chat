@@ -1,0 +1,37 @@
+package com.chat.service;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+
+import java.time.Duration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class ChatServiceTest {
+
+    @Test
+    void normalizeBaseUrlKeepsVersionSegment() {
+        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234"));
+        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/"));
+        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl(" http://127.0.0.1:1234/v1/ "));
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1",
+                ChatService.normalizeBaseUrl("https://dashscope.aliyuncs.com/compatible-mode"));
+    }
+
+    @Test
+    void chatModelCanBeBuiltFromOptionsWithoutAutoConfiguration() {
+        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
+        options.model("test-model");
+        options.temperature(0.0);
+        options.apiKey("test-key");
+        options.baseUrl("http://127.0.0.1:9/v1");
+        options.timeout(Duration.ofSeconds(5));
+        options.maxRetries(0);
+        OpenAiChatModel model = OpenAiChatModel.builder()
+                .options(options.build())
+                .build();
+        assertNotNull(model);
+    }
+}
