@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS ai_model (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   name VARCHAR(64) NOT NULL COMMENT '显示名称',
   model_code VARCHAR(128) NOT NULL COMMENT '调用时使用的模型名',
-  base_url VARCHAR(255) NOT NULL COMMENT 'OpenAI 兼容根地址，不含末尾 /v1',
+  base_url VARCHAR(255) NOT NULL COMMENT 'OpenAI 兼容根地址，末尾带不带 /v1 均可，后端会自动补齐',
   api_key VARCHAR(255) NOT NULL COMMENT '接口密钥',
   temperature DECIMAL(3,2) NOT NULL DEFAULT 0.70 COMMENT '采样温度',
   context_window INT NOT NULL DEFAULT 32768 COMMENT '上下文窗口大小',

@@ -12,8 +12,9 @@ chat
 
 | 组件          | 版本     | 位置        |
 | ----------- | ------ | --------- |
-| Spring Boot | 3.5.15 | `chat-be` |
-| Spring AI   | 1.1.8  | `chat-be` |
+| Spring Boot | 4.1.0  | `chat-be` |
+| Spring AI   | 2.0.0  | `chat-be` |
+| MyBatis-Plus | 3.5.19 | `chat-be` |
 | Java        | 21     | `chat-be` |
 | Vue         | 3.5    | `chat-fe` |
 | Vue Router  | 5      | `chat-fe` |
@@ -30,25 +31,15 @@ chat
 
 ## 模型
 
-默认接本机 LM Studio 的 OpenAI 兼容接口。当前已加载的模型是 `qwen3-8b`，服务地址 `http://127.0.0.1:1234`。配置在 `chat-be/src/main/resources/application.yml`，通过环境变量覆盖：
+默认接本机 LM Studio 的 OpenAI 兼容接口。当前已加载的模型是 `qwen3-8b`，服务地址 `http://127.0.0.1:1234`。
 
-| 变量 | 作用 | 默认 |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | 模型密钥 | `lm-studio`，本地服务不校验 |
-| `OPENAI_BASE_URL` | OpenAI 兼容接口根地址 | `http://127.0.0.1:1234` |
-| `OPENAI_CHAT_MODEL` | 模型名 | `qwen3-8b` |
+模型参数不放在配置文件里，而是存在数据库：`ai_model` 存模型的地址、密钥、模型名、温度和超时，`ai_model_config` 存可选的核采样、最大 token 和系统提示词；每次对话按请求选中的模型和配置即时构建客户端。
 
-不要在地址末尾再加 `/v1`，客户端会自己拼接。换成本机其他已加载模型时，只改 `OPENAI_CHAT_MODEL`。
+- 建表脚本：`chat-be/src/main/resources/db/ai_model.sql`
+- 维护方式：`/api/admin/models` 和 `/api/admin/model-configs` 接口，或直接改表
+- 地址末尾写不写 `/v1` 都可以，缺少时由后端自动补上
 
-国内云端示例：
-
-```bash
-export OPENAI_API_KEY="你的密钥"
-export OPENAI_BASE_URL="https://api.deepseek.com"
-export OPENAI_CHAT_MODEL="deepseek-chat"
-```
-
-通义兼容模式的根地址一般是 `https://dashscope.aliyuncs.com/compatible-mode`。
+因此 `application*.yml` 中没有任何 `spring.ai.*` 配置，也不需要 `OPENAI_*` 环境变量。
 
 ## 启动
 
@@ -73,19 +64,36 @@ npm run dev
 ```text
 chat-be
 ├── pom.xml
-└── src/main/java/com/chat/be
-    ├── ChatBeApplication.java
-    ├── config          跨域、MyBatis-Plus 分页
-    ├── chat            对话
-    ├── model           大模型增删改查，MyBatis-Plus
-    └── common          统一错误响应
+└── src
+    ├── main
+    │   ├── java/com/chat
+    │   │   ├── ChatBeApplication.java
+    │   │   ├── common       统一错误响应、分页参数与结果
+    │   │   ├── config       跨域、MyBatis-Plus 分页插件
+    │   │   ├── controller   对话、模型管理、模型配置管理接口
+    │   │   ├── mapper       ai_model、ai_model_config 两张表的 Mapper
+    │   │   ├── model        entity 表映射、request 入参、response 出参
+    │   │   └── service      按表里的模型配置临时构建客户端完成对话，以及两张表的增删改查
+    │   └── resources
+    │       ├── application.yml           通用配置，默认激活 local
+    │       ├── application-local.yml     本地数据源，不进版本库
+    │       ├── application-test.yml      测试用假配置
+    │       └── db/ai_model.sql           建表脚本
+    └── test/java/com/chat
+        ├── be/ChatBeApplicationTests.java   上下文加载
+        └── service/ChatServiceTest.java     地址拼接规则、ChatModel 构建
 
 chat-fe
 ├── index.html
 ├── vite.config.js      端口 5173，/api 代理到 8080
 └── src
     ├── api             请求后端
+    ├── layouts         管理后台布局
+    ├── router          对话页与管理后台路由
     ├── stores          对话状态
-    ├── router
-    └── views           页面
+    ├── styles          全局样式
+    ├── views           对话、模型管理、模型配置页面
+    ├── App.vue
+    ├── main.js
+    └── theme.js        Naive UI 主题覆盖
 ```
