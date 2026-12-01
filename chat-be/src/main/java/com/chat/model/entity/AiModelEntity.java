@@ -27,7 +27,7 @@ public class AiModelEntity {
     @TableField("model_code")
     private String modelCode;
 
-    @Schema(description = "OpenAI 兼容根地址，不含末尾 /v1", maxLength = 255, requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "OpenAI 兼容地址，根地址或完整的 /chat/completions 地址均可，后端会自动归一化", maxLength = 255, requiredMode = Schema.RequiredMode.REQUIRED)
     @TableField("base_url")
     private String baseUrl;
 

@@ -88,7 +88,7 @@ function blank() {
   return {
     name: '',
     modelCode: '',
-    baseUrl: 'http://127.0.0.1:1234',
+    baseUrl: 'http://127.0.0.1:1234/v1',
     apiKey: 'lm-studio',
     temperature: 0.7,
     contextWindow: 32768,
@@ -273,8 +273,8 @@ function remove(row) {
           <n-form-item label="模型名">
             <n-input v-model:value="form.modelCode" maxlength="128" placeholder="qwen3-8b" />
           </n-form-item>
-          <n-form-item label="接口地址">
-            <n-input v-model:value="form.baseUrl" maxlength="255" placeholder="http://127.0.0.1:1234" />
+          <n-form-item label="接口地址" feedback="填到 /v1 为止即可，带 /chat/completions 也能自动识别">
+            <n-input v-model:value="form.baseUrl" maxlength="255" placeholder="http://127.0.0.1:1234/v1" />
           </n-form-item>
           <n-form-item label="密钥">
             <n-input v-model:value="form.apiKey" maxlength="255" />

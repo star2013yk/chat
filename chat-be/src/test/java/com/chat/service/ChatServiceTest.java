@@ -21,6 +21,26 @@ class ChatServiceTest {
     }
 
     @Test
+    void normalizeBaseUrlDropsCompletionsEndpoint() {
+        // 直接粘完整接口地址时只保留根地址，避免 SDK 再拼一次 /chat/completions
+        assertEquals("http://10.10.185.26:20000/v1",
+                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions"));
+        assertEquals("http://10.10.185.26:20000/v1",
+                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions/"));
+        assertEquals("http://10.10.185.26:20000/v1",
+                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/chat/completions"));
+        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/v1/completions"));
+        assertEquals("http://10.10.185.26:20000/v2",
+                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v2/chat/completions"));
+    }
+
+    @Test
+    void normalizeBaseUrlKeepsNonDefaultVersionSegment() {
+        assertEquals("http://127.0.0.1:1234/v2", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/v2"));
+        assertEquals("https://host/v1beta", ChatService.normalizeBaseUrl("https://host/v1beta"));
+    }
+
+    @Test
     void chatModelCanBeBuiltFromOptionsWithoutAutoConfiguration() {
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
         options.model("test-model");

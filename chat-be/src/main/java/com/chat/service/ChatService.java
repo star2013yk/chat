@@ -27,6 +27,10 @@ import java.util.regex.Pattern;
 public class ChatService {
 
     private static final Pattern THINKING = Pattern.compile("(?s)<think>.*?</think>");
+    /** 完整的补全接口段，用户可能直接把 curl 的地址粘进来 */
+    private static final Pattern COMPLETIONS_PATH = Pattern.compile("/(chat/)?completions$");
+    /** 已经带版本段的根地址，例如 /v1、/v2、/v1beta */
+    private static final Pattern VERSION_SEGMENT = Pattern.compile("/v\\d+[^/]*$", Pattern.CASE_INSENSITIVE);
 
     private final AiModelService modelService;
     private final AiModelConfigService configService;
@@ -108,15 +112,23 @@ public class ChatService {
     }
 
     static String normalizeBaseUrl(String baseUrl) {
-        String value = baseUrl.trim();
-        while (value.endsWith("/")) {
-            value = value.substring(0, value.length() - 1);
-        }
+        String value = stripTrailingSlashes(baseUrl.trim());
+        // 直接粘了完整补全地址（…/v1/chat/completions）时，先去掉接口段只留根地址，
+        // 否则 SDK 会再拼一次 /chat/completions 导致 404
+        value = stripTrailingSlashes(COMPLETIONS_PATH.matcher(value).replaceFirst(""));
         // openai-java SDK 直接用 baseUrl 拼 /chat/completions，版本段需要我们自己补上
-        if (!value.endsWith("/v1")) {
+        if (!VERSION_SEGMENT.matcher(value).find()) {
             value = value + "/v1";
         }
         return value;
+    }
+
+    private static String stripTrailingSlashes(String value) {
+        String trimmed = value;
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 
     private static String stripThinking(String text) {
