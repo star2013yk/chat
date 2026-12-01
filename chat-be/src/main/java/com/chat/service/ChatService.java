@@ -15,10 +15,7 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -86,32 +83,26 @@ public class ChatService {
                 elapsedMs);
     }
 
-    /** 用模型地址、密钥和采样配置创建一个只服务本次调用的客户端。 */
+    /** 用数据库里的模型地址、密钥和采样配置创建一个只服务本次调用的客户端。 */
     private ChatClient client(AiModel model, AiModelConfig config) {
-        // Spring AI 会自行追加 /v1，这里先去掉地址末尾的斜杠和 /v1，并套用模型上的超时
+        // 超时由底层 SDK 控制，不重试，避免一次对话长时间挂住
         int timeoutSeconds = model.timeoutSeconds() == null || model.timeoutSeconds() < 1 ? 120 : model.timeoutSeconds();
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(Duration.ofSeconds(timeoutSeconds));
-        requestFactory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
-        OpenAiApi api = OpenAiApi.builder()
-                .baseUrl(normalizeBaseUrl(model.baseUrl()))
-                .apiKey(model.apiKey())
-                .restClientBuilder(RestClient.builder().requestFactory(requestFactory))
-                .build();
-        // 模型编码和温度来自模型本身，核采样和最大 token 来自模型配置
-        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
-                .model(model.modelCode())
-                .temperature(model.temperature());
+        // 连接信息和采样参数都放进 options，ChatModel 会据此自建底层客户端
+        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
+        options.model(model.modelCode());
+        options.temperature(model.temperature());
+        options.apiKey(model.apiKey());
+        options.baseUrl(normalizeBaseUrl(model.baseUrl()));
+        options.timeout(Duration.ofSeconds(timeoutSeconds));
+        options.maxRetries(0);
         if (config.topP() != null) {
             options.topP(config.topP());
         }
         if (config.maxTokens() != null) {
             options.maxTokens(config.maxTokens());
         }
-        // 把接口和默认参数组装成聊天模型，再包装成 ChatClient
         OpenAiChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(api)
-                .defaultOptions(options.build())
+                .options(options.build())
                 .build();
         return ChatClient.create(chatModel);
     }
@@ -121,8 +112,9 @@ public class ChatService {
         while (value.endsWith("/")) {
             value = value.substring(0, value.length() - 1);
         }
-        if (value.endsWith("/v1")) {
-            value = value.substring(0, value.length() - 3);
+        // openai-java SDK 直接用 baseUrl 拼 /chat/completions，版本段需要我们自己补上
+        if (!value.endsWith("/v1")) {
+            value = value + "/v1";
         }
         return value;
     }
