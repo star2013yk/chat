@@ -1,0 +1,28 @@
+# 测试环境配置：全部为假数据，仅用于跑单元测试 / CI，不连接任何真实资源
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/chat_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:test_user}
+    password: ${DB_PASSWORD:test_password}
+    hikari:
+      # 假库连不上时不阻断应用上下文启动
+      initialization-fail-timeout: -1
+      connection-timeout: 3000
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:test-api-key}
+      base-url: ${OPENAI_BASE_URL:http://127.0.0.1:1/v1}
+      chat:
+        options:
+          model: ${OPENAI_CHAT_MODEL:test-model}
+          temperature: 0.0
+
+mybatis-plus:
+  configuration:
+    # 测试时打印 SQL，便于排查
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    com.chat: debug
+    org.springframework.jdbc: warn

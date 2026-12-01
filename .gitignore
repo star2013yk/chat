@@ -1,0 +1,15 @@
+# IDE
+.idea/
+*.iml
+
+# OS
+.DS_Store
+
+# Backend
+chat-be/target/
+# 本地环境含数据库地址和密码，不要提交
+chat-be/src/main/resources/application-local.yml
+
+# Frontend
+chat-fe/node_modules/
+chat-fe/dist/

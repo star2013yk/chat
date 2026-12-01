@@ -1,0 +1,27 @@
+# 通用配置，与环境无关；环境差异请放到 application-{profile}.yml
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: chat-be
+  profiles:
+    # 默认使用本地环境，可用 -Dspring.profiles.active=xxx 或环境变量覆盖
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 5m
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
