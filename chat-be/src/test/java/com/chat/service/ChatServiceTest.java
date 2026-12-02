@@ -13,31 +13,31 @@ class ChatServiceTest {
 
     @Test
     void normalizeBaseUrlKeepsVersionSegment() {
-        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234"));
-        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/"));
-        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl(" http://127.0.0.1:1234/v1/ "));
+        assertEquals("http://127.0.0.1:1234/v1", OpenAiChatService.normalizeBaseUrl("http://127.0.0.1:1234"));
+        assertEquals("http://127.0.0.1:1234/v1", OpenAiChatService.normalizeBaseUrl("http://127.0.0.1:1234/"));
+        assertEquals("http://127.0.0.1:1234/v1", OpenAiChatService.normalizeBaseUrl(" http://127.0.0.1:1234/v1/ "));
         assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1",
-                ChatService.normalizeBaseUrl("https://dashscope.aliyuncs.com/compatible-mode"));
+                OpenAiChatService.normalizeBaseUrl("https://dashscope.aliyuncs.com/compatible-mode"));
     }
 
     @Test
     void normalizeBaseUrlDropsCompletionsEndpoint() {
         // 直接粘完整接口地址时只保留根地址，避免 SDK 再拼一次 /chat/completions
         assertEquals("http://10.10.185.26:20000/v1",
-                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions"));
+                OpenAiChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions"));
         assertEquals("http://10.10.185.26:20000/v1",
-                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions/"));
+                OpenAiChatService.normalizeBaseUrl("http://10.10.185.26:20000/v1/chat/completions/"));
         assertEquals("http://10.10.185.26:20000/v1",
-                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/chat/completions"));
-        assertEquals("http://127.0.0.1:1234/v1", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/v1/completions"));
+                OpenAiChatService.normalizeBaseUrl("http://10.10.185.26:20000/chat/completions"));
+        assertEquals("http://127.0.0.1:1234/v1", OpenAiChatService.normalizeBaseUrl("http://127.0.0.1:1234/v1/completions"));
         assertEquals("http://10.10.185.26:20000/v2",
-                ChatService.normalizeBaseUrl("http://10.10.185.26:20000/v2/chat/completions"));
+                OpenAiChatService.normalizeBaseUrl("http://10.10.185.26:20000/v2/chat/completions"));
     }
 
     @Test
     void normalizeBaseUrlKeepsNonDefaultVersionSegment() {
-        assertEquals("http://127.0.0.1:1234/v2", ChatService.normalizeBaseUrl("http://127.0.0.1:1234/v2"));
-        assertEquals("https://host/v1beta", ChatService.normalizeBaseUrl("https://host/v1beta"));
+        assertEquals("http://127.0.0.1:1234/v2", OpenAiChatService.normalizeBaseUrl("http://127.0.0.1:1234/v2"));
+        assertEquals("https://host/v1beta", OpenAiChatService.normalizeBaseUrl("https://host/v1beta"));
     }
 
     @Test
