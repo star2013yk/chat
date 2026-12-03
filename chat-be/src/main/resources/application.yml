@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: chat-be
+  mvc:
+    async:
+      # 流式回答走异步请求，避免容器默认 30 秒把长回复掐断
+      request-timeout: 10m
   profiles:
     # 默认使用本地环境，可用 -Dspring.profiles.active=xxx 或环境变量覆盖
     active: ${SPRING_PROFILES_ACTIVE:local}

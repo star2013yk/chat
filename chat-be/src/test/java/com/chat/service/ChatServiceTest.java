@@ -1,5 +1,6 @@
 package com.chat.service;
 
+import com.chat.openai.OpenAiChatService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;

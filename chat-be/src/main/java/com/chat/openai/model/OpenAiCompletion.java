@@ -1,4 +1,4 @@
-package com.chat.model;
+package com.chat.openai.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

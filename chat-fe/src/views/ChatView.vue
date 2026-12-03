@@ -1,33 +1,48 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { HardwareChipOutline, Person } from '@vicons/ionicons5'
-import { NAvatar, NButton, NCard, NEmpty, NIcon, NInput, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NSelect } from 'naive-ui'
-import { useChatStore } from '../stores/chat'
+import { NAvatar, NButton, NButtonGroup, NCard, NEmpty, NIcon, NInput, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NSelect } from 'naive-ui'
+import { useChatStore, useStreamChatStore } from '../stores/chat'
 
+const route = useRoute()
 const router = useRouter()
-const store = useChatStore()
+const batchStore = useChatStore()
+const streamStore = useStreamChatStore()
+const store = computed(() => (route.name === 'stream' ? streamStore : batchStore))
 const draft = ref('')
 const scroller = ref(null)
 const box = ref(null)
 
-const modelOptions = computed(() => store.models.map((item) => ({
+const modelOptions = computed(() => store.value.models.map((item) => ({
   label: `${item.name} · ${item.modelCode}`,
   value: item.id
 })))
 
-const configOptions = computed(() => store.configs.map((item) => ({
+const configOptions = computed(() => store.value.configs.map((item) => ({
   label: item.name,
   value: item.id
 })))
 
 onMounted(() => {
-  store.loadModels()
+  store.value.loadModels()
   box.value?.focus()
 })
 
 watch(
-  () => [store.messages.length, store.sending, store.error],
+  () => route.name,
+  () => {
+    store.value.loadModels()
+    box.value?.focus()
+  }
+)
+
+watch(
+  () => {
+    const current = store.value
+    const last = current.messages[current.messages.length - 1]
+    return [current.messages.length, last?.content, current.sending, current.error]
+  },
   async () => {
     await nextTick()
     const el = scroller.value
@@ -39,11 +54,11 @@ watch(
 
 async function submit() {
   const text = draft.value
-  if (!text.trim() || store.sending) {
+  if (!text.trim() || store.value.sending) {
     return
   }
   draft.value = ''
-  await store.ask(text)
+  await store.value.ask(text)
   box.value?.focus()
 }
 
@@ -75,7 +90,12 @@ function formatElapsed(value) {
 <template>
   <n-layout class="admin-layout chat-layout">
     <n-layout-header bordered class="admin-header">
-      <span class="admin-crumb">对话</span>
+      <div class="chat-heading">
+        <n-button-group>
+          <n-button :type="route.name === 'chat' ? 'primary' : 'default'" @click="router.push('/')">一次性回答</n-button>
+          <n-button :type="route.name === 'stream' ? 'primary' : 'default'" @click="router.push('/stream')">流式回答</n-button>
+        </n-button-group>
+      </div>
       <n-button quaternary @click="router.push('/admin')">后台管理</n-button>
     </n-layout-header>
     <n-layout-content
@@ -112,10 +132,10 @@ function formatElapsed(value) {
               </n-avatar>
               <div class="msg-body">
                 <span class="msg-time">{{ item.time }}</span>
-                <p class="msg-bubble">{{ item.content }}</p>
+                <p class="msg-bubble" :class="{ pending: item.pending && !item.content }">{{ item.pending && !item.content ? '正在思考…' : item.content }}</p>
               </div>
             </article>
-            <article v-if="store.sending" class="msg assistant">
+            <article v-if="store.sending && store.messages.at(-1)?.role === 'user'" class="msg assistant">
               <n-avatar round :size="36" color="#5b6b8a">
                 <n-icon :size="18" :component="HardwareChipOutline" />
               </n-avatar>
