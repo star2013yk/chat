@@ -2,6 +2,7 @@ package com.chat.service;
 
 import com.chat.common.BadRequestException;
 import com.chat.model.AiModel;
+import com.chat.model.OpenAiCompletion;
 import com.chat.model.request.ChatRequest;
 import com.chat.model.response.AiModelConfig;
 import com.chat.model.response.ChatReply;
