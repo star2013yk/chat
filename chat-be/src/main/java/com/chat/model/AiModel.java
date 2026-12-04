@@ -9,7 +9,7 @@ public record AiModel(
         @Schema(description = "主键", accessMode = Schema.AccessMode.READ_ONLY) Long id,
         @Schema(description = "显示名称", maxLength = 64) String name,
         @Schema(description = "调用时使用的模型名", maxLength = 128) String modelCode,
-        @Schema(description = "OpenAI 兼容根地址，不含末尾 /v1", maxLength = 255) String baseUrl,
+        @Schema(description = "OpenAI 兼容地址，根地址或完整的 /chat/completions 地址均可", maxLength = 255) String baseUrl,
         @Schema(description = "接口密钥", maxLength = 255) String apiKey,
         @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.7") double temperature,
         @Schema(description = "上下文窗口大小", example = "32768") Integer contextWindow,

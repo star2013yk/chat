@@ -455,6 +455,12 @@ a.ghost.link {
   color: #646cff;
 }
 
+.chat-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .admin-header {
   height: 56px;
   display: flex;

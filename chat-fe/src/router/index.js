@@ -13,6 +13,11 @@ const router = createRouter({
       component: ChatView
     },
     {
+      path: '/stream',
+      name: 'stream',
+      component: ChatView
+    },
+    {
       path: '/admin',
       component: AdminLayout,
       children: [

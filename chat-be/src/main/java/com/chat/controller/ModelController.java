@@ -52,7 +52,7 @@ public class ModelController {
         return service.require(id);
     }
 
-    @Operation(summary = "新增模型", description = "保存一条模型。成功后返回完整记录。调用时会去掉接口地址末尾的 /v1。")
+    @Operation(summary = "新增模型", description = "保存一条模型。成功后返回完整记录。接口地址可填根地址或完整接口地址，调用前统一归一化。")
     @PostMapping("/api/admin/models")
     @ResponseStatus(HttpStatus.CREATED)
     public AiModel create(@Valid @RequestBody AiModelRequest request) {
