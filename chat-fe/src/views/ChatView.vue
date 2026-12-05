@@ -1,7 +1,7 @@
 <script setup>
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChatbubbleEllipsesOutline, FlashOutline, HardwareChipOutline, Person } from '@vicons/ionicons5'
+import { ChatbubbleEllipsesOutline, FlashOutline, GitNetworkOutline, HardwareChipOutline, Person } from '@vicons/ionicons5'
 import { NAvatar, NButton, NCard, NEmpty, NIcon, NInput, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NLayoutSider, NMenu, NSelect } from 'naive-ui'
 import { useChatStore, useStreamChatStore } from '../stores/chat'
 
@@ -24,6 +24,11 @@ const menus = [
     label: '流式回答',
     key: 'stream',
     icon: () => h(NIcon, null, { default: () => h(FlashOutline) })
+  },
+  {
+    label: '问题拆解',
+    key: 'decompose',
+    icon: () => h(NIcon, null, { default: () => h(GitNetworkOutline) })
   }
 ]
 

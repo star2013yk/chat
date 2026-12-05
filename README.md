@@ -21,14 +21,6 @@ chat
 | Pinia       | 4      | `chat-fe` |
 | Vite        | 8      | `chat-fe` |
 
-## JDK 与 Maven
-
-| 项          | 路径                                 |
-| ---------- | ---------------------------------- |
-| JDK        | Zulu21.30+15-CA                    |
-| Maven 安装目录 | /Users/star2013/apache-maven-3.6.3 |
-| 本地仓库       | /Users/star2013/repo               |
-
 ## 模型
 
 默认接本机 LM Studio 的 OpenAI 兼容接口。当前已加载的模型是 `qwen3-8b`，服务地址 `http://127.0.0.1:1234`。
