@@ -31,6 +31,10 @@ public class AiModelConfigEntity {
     @TableField(value = "system_prompt", updateStrategy = FieldStrategy.ALWAYS)
     private String systemPrompt;
 
+    @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.70", requiredMode = Schema.RequiredMode.REQUIRED)
+    @TableField("temperature")
+    private Double temperature;
+
     @Schema(description = "核采样概率", minimum = "0", maximum = "1")
     @TableField(value = "top_p", updateStrategy = FieldStrategy.ALWAYS)
     private Double topP;

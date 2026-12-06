@@ -175,7 +175,7 @@ class DecomposeServiceTest {
     @Test
     void rejectsADisabledModelBeforeCallingTheModel() {
         when(modelService.require(1L)).thenReturn(new AiModel(
-                1L, "规划", "planner", "http://127.0.0.1:1234", "key", 0.2, 8192, 30, false, null, null, null));
+                1L, "规划", "planner", "http://127.0.0.1:1234", "key", 8192, 30, false, null, null, null));
 
         assertThrows(BadRequestException.class, () -> service.run(request()));
         verifyNoInteractions(openAiChatService);
@@ -208,10 +208,10 @@ class DecomposeServiceTest {
     }
 
     private static AiModel model(long id) {
-        return new AiModel(id, "模型" + id, "code-" + id, "http://127.0.0.1:1234", "key", 0.2, 8192, 30, true, null, null, null);
+        return new AiModel(id, "模型" + id, "code-" + id, "http://127.0.0.1:1234", "key", 8192, 30, true, null, null, null);
     }
 
     private static AiModelConfig config(long id, long modelId) {
-        return new AiModelConfig(id, modelId, "模型", "默认", "", null, null, true, null, null);
+        return new AiModelConfig(id, modelId, "模型", "默认", "", 0.7, null, null, true, null, null);
     }
 }

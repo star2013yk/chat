@@ -51,6 +51,7 @@ const columns = [
   { title: '配置名称', key: 'name', minWidth: 140 },
   { title: '模型', key: 'modelName', width: 140 },
   { title: '系统提示词', key: 'systemPrompt', minWidth: 240, ellipsis: { tooltip: true } },
+  { title: '温度', key: 'temperature', width: 80, align: 'center' },
   { title: '核采样', key: 'topP', width: 90, align: 'center', render: (row) => row.topP ?? '—' },
   { title: '最大 token', key: 'maxTokens', width: 110, align: 'center', render: (row) => row.maxTokens ?? '—' },
   {
@@ -89,6 +90,7 @@ function blank() {
     name: '',
     enabled: true,
     systemPrompt: '',
+    temperature: 0.7,
     topP: null,
     maxTokens: null
   }
@@ -157,6 +159,7 @@ function startEdit(row) {
     name: row.name || '',
     enabled: row.enabled,
     systemPrompt: row.systemPrompt || '',
+    temperature: row.temperature ?? 0.7,
     topP: row.topP,
     maxTokens: row.maxTokens
   })
@@ -176,8 +179,8 @@ async function toggleEnabled(row) {
 }
 
 async function save() {
-  if (form.modelId == null || !form.name.trim() || !form.systemPrompt.trim()) {
-    message.warning('请选择模型，并填写配置名称和系统提示词')
+  if (form.modelId == null || !form.name.trim() || !form.systemPrompt.trim() || form.temperature == null) {
+    message.warning('请选择模型，并填写配置名称、系统提示词和温度')
     return
   }
   saving.value = true
@@ -186,6 +189,7 @@ async function save() {
     name: form.name.trim(),
     enabled: form.enabled,
     systemPrompt: form.systemPrompt.trim(),
+    temperature: Number(form.temperature),
     topP: form.topP,
     maxTokens: form.maxTokens
   }
@@ -260,6 +264,9 @@ async function save() {
           </n-form-item>
           <n-form-item label="系统提示词">
             <n-input v-model:value="form.systemPrompt" type="textarea" :autosize="{ minRows: 4, maxRows: 8 }" />
+          </n-form-item>
+          <n-form-item label="温度">
+            <n-input-number v-model:value="form.temperature" :min="0" :max="2" :step="0.1" style="width: 100%" />
           </n-form-item>
           <n-form-item label="核采样概率">
             <n-input-number v-model:value="form.topP" clearable :min="0" :max="1" :step="0.1" style="width: 100%" placeholder="不设置" />

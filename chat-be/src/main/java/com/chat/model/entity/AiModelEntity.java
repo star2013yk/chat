@@ -35,10 +35,6 @@ public class AiModelEntity {
     @TableField("api_key")
     private String apiKey;
 
-    @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.70", requiredMode = Schema.RequiredMode.REQUIRED)
-    @TableField("temperature")
-    private Double temperature;
-
     @Schema(description = "上下文窗口大小", example = "32768", requiredMode = Schema.RequiredMode.REQUIRED)
     @TableField("context_window")
     private Integer contextWindow;

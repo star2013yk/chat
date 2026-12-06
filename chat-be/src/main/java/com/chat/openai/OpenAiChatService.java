@@ -89,7 +89,7 @@ public class OpenAiChatService {
         // 连接信息和采样参数都放进 options，ChatModel 会据此自建底层客户端
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
         options.model(model.modelCode());
-        options.temperature(model.temperature());
+        options.temperature(config.temperature());
         options.apiKey(model.apiKey());
         options.baseUrl(normalizeBaseUrl(model.baseUrl()));
         options.timeout(Duration.ofSeconds(timeoutSeconds));

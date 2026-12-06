@@ -53,7 +53,6 @@ const columns = [
   { title: '名称', key: 'name', minWidth: 120 },
   { title: '模型名', key: 'modelCode', minWidth: 140 },
   { title: '接口地址', key: 'baseUrl', minWidth: 200, ellipsis: { tooltip: true } },
-  { title: '温度', key: 'temperature', width: 80, align: 'center' },
   { title: '上下文窗口', key: 'contextWindow', width: 110, align: 'center' },
   { title: '超时(秒)', key: 'timeoutSeconds', width: 90, align: 'center' },
   {
@@ -90,7 +89,6 @@ function blank() {
     modelCode: '',
     baseUrl: 'http://127.0.0.1:1234/v1',
     apiKey: 'lm-studio',
-    temperature: 0.7,
     contextWindow: 32768,
     timeoutSeconds: 120,
     enabled: true,
@@ -152,7 +150,6 @@ function startEdit(row) {
     modelCode: row.modelCode,
     baseUrl: row.baseUrl,
     apiKey: row.apiKey,
-    temperature: row.temperature,
     contextWindow: row.contextWindow ?? 32768,
     timeoutSeconds: row.timeoutSeconds ?? 120,
     enabled: row.enabled,
@@ -170,7 +167,6 @@ async function save() {
   saving.value = true
   const body = {
     ...form,
-    temperature: Number(form.temperature),
     contextWindow: Number(form.contextWindow),
     timeoutSeconds: Number(form.timeoutSeconds),
     remark: form.remark
@@ -278,9 +274,6 @@ function remove(row) {
           </n-form-item>
           <n-form-item label="密钥">
             <n-input v-model:value="form.apiKey" maxlength="255" />
-          </n-form-item>
-          <n-form-item label="温度">
-            <n-input-number v-model:value="form.temperature" :min="0" :max="2" :step="0.1" style="width: 100%" />
           </n-form-item>
           <n-form-item label="上下文窗口">
             <n-input-number v-model:value="form.contextWindow" :min="1" :precision="0" style="width: 100%" />
