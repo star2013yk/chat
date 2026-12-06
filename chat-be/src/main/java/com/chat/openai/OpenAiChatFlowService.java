@@ -17,12 +17,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OpenAiChatFlowService {
 
-    private final OpenAiChatService openAiChatService;
+    private final ChatClientFactory clients;
 
     /** 用已经取好的模型和配置订阅输出，转成前端可以逐段渲染的事件流。 */
     public Flux<ChatStreamEvent> stream(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-        // 这里只组装流，真正请求模型发生在 ChatService 的调用方订阅之后
-        Flux<ChatResponse> responses = openAiChatService.stream(model, config, turns);
+        // 这里只组装流，真正请求模型发生在调用方订阅之后。系统提示词用客户端上的默认值。
+        Flux<ChatResponse> responses = clients.of(model, config)
+                .prompt()
+                .messages(ChatMessages.from(turns))
+                .stream()
+                .chatResponse();
         // defer 让计时从订阅开始，而不是从创建这条流开始
         return Flux.defer(() -> toEvents(responses));
     }
