@@ -17,7 +17,7 @@ import {
   useDialog,
   useMessage
 } from 'naive-ui'
-import { createModel, deleteModel, listModels, updateModel, updateModelEnabled } from '../api/model'
+import { createModel, deleteModel, listModels, updateModel, updateModelEnabled, useDefaultModel } from '../api/model'
 
 const dialog = useDialog()
 const message = useMessage()
@@ -53,7 +53,6 @@ const columns = [
   { title: '名称', key: 'name', minWidth: 120 },
   { title: '模型名', key: 'modelCode', minWidth: 140 },
   { title: '接口地址', key: 'baseUrl', minWidth: 200, ellipsis: { tooltip: true } },
-  { title: '温度', key: 'temperature', width: 80, align: 'center' },
   { title: '上下文窗口', key: 'contextWindow', width: 110, align: 'center' },
   { title: '超时(秒)', key: 'timeoutSeconds', width: 90, align: 'center' },
   {
@@ -64,9 +63,16 @@ const columns = [
     render: (row) => h(NTag, { type: row.enabled ? 'success' : 'default', size: 'small' }, { default: () => (row.enabled ? '启用' : '停用') })
   },
   {
+    title: '默认',
+    key: 'defaulted',
+    width: 80,
+    align: 'center',
+    render: (row) => (row.defaulted ? '是' : '否')
+  },
+  {
     title: '操作',
     key: 'actions',
-    width: 200,
+    width: 280,
     align: 'center',
     render: (row) => h(NSpace, { justify: 'center' }, {
       default: () => [
@@ -76,6 +82,12 @@ const columns = [
           onClick: () => toggleEnabled(row)
         }, { default: () => (row.enabled ? '禁用' : '启用') }),
         h(NButton, { text: true, type: 'primary', onClick: () => startEdit(row) }, { default: () => '编辑' }),
+        h(NButton, {
+          text: true,
+          type: row.enabled && !row.defaulted ? 'primary' : undefined,
+          disabled: !row.enabled || row.defaulted,
+          onClick: () => setDefault(row)
+        }, { default: () => '设为默认' }),
         h(NButton, { text: true, type: 'error', onClick: () => remove(row) }, { default: () => '删除' })
       ]
     })
@@ -90,7 +102,6 @@ function blank() {
     modelCode: '',
     baseUrl: 'http://127.0.0.1:1234/v1',
     apiKey: 'lm-studio',
-    temperature: 0.7,
     contextWindow: 32768,
     timeoutSeconds: 120,
     enabled: true,
@@ -140,6 +151,25 @@ function onPageSize(size) {
   load()
 }
 
+async function setDefault(row) {
+  try {
+    await useDefaultModel(row.id)
+    message.success('已设为默认，并写入 Redis')
+    await load()
+  } catch (error) {
+    const text = error.message || '设置默认模型失败'
+    if (text.includes('没有默认配置') || text.includes('已停用')) {
+      dialog.warning({
+        title: '无法设为默认',
+        content: text,
+        positiveText: '知道了'
+      })
+      return
+    }
+    message.error(text)
+  }
+}
+
 function startCreate() {
   Object.assign(form, blank())
   editingId.value = null
@@ -152,7 +182,6 @@ function startEdit(row) {
     modelCode: row.modelCode,
     baseUrl: row.baseUrl,
     apiKey: row.apiKey,
-    temperature: row.temperature,
     contextWindow: row.contextWindow ?? 32768,
     timeoutSeconds: row.timeoutSeconds ?? 120,
     enabled: row.enabled,
@@ -170,7 +199,6 @@ async function save() {
   saving.value = true
   const body = {
     ...form,
-    temperature: Number(form.temperature),
     contextWindow: Number(form.contextWindow),
     timeoutSeconds: Number(form.timeoutSeconds),
     remark: form.remark
@@ -258,7 +286,7 @@ function remove(row) {
         :loading="loading"
         :pagination="pagination"
         :row-key="(row) => row.id"
-        :scroll-x="1180"
+        :scroll-x="1360"
         @update:page="onPage"
         @update:page-size="onPageSize"
       />
@@ -278,9 +306,6 @@ function remove(row) {
           </n-form-item>
           <n-form-item label="密钥">
             <n-input v-model:value="form.apiKey" maxlength="255" />
-          </n-form-item>
-          <n-form-item label="温度">
-            <n-input-number v-model:value="form.temperature" :min="0" :max="2" :step="0.1" style="width: 100%" />
           </n-form-item>
           <n-form-item label="上下文窗口">
             <n-input-number v-model:value="form.contextWindow" :min="1" :precision="0" style="width: 100%" />

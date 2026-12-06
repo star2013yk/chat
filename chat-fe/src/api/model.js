@@ -49,6 +49,14 @@ export function updateModelEnabled(id, enabled) {
   }).then((response) => read(response, '状态修改失败'))
 }
 
+export function useDefaultModel(id) {
+  return fetch(`/api/admin/models/${id}/default`, { method: 'PUT' }).then((response) => read(response, '设置默认模型失败'))
+}
+
+export function useDefaultConfig(id) {
+  return fetch(`/api/admin/model-configs/${id}/default`, { method: 'PUT' }).then((response) => read(response, '设置默认配置失败'))
+}
+
 export function deleteModel(id) {
   return fetch(`/api/admin/models/${id}`, { method: 'DELETE' }).then((response) => read(response, '删除失败'))
 }

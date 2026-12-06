@@ -3,6 +3,8 @@ package com.chat.controller;
 import com.chat.model.request.ChatRequest;
 import com.chat.model.response.ChatReply;
 import com.chat.service.ChatService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 
+@Tag(name = "对话接口", description = "用于对话的接口")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/chat")
@@ -27,11 +30,13 @@ public class ChatController {
     private final ChatService chatService;
 
 
+    @Operation(summary = "普通对话", description = "模型一次性回答完返回对话内容")
     @PostMapping
     public ChatReply chat(@Valid @RequestBody ChatRequest request) {
         return chatService.reply(request);
     }
 
+    @Operation(summary = "流式对话", description = "模型生成一点回复一点类似打字机")
     @PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody ChatRequest request, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-cache");

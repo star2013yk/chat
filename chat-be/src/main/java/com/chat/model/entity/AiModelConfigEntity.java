@@ -31,6 +31,10 @@ public class AiModelConfigEntity {
     @TableField(value = "system_prompt", updateStrategy = FieldStrategy.ALWAYS)
     private String systemPrompt;
 
+    @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.70", requiredMode = Schema.RequiredMode.REQUIRED)
+    @TableField("temperature")
+    private Double temperature;
+
     @Schema(description = "核采样概率", minimum = "0", maximum = "1")
     @TableField(value = "top_p", updateStrategy = FieldStrategy.ALWAYS)
     private Double topP;
@@ -42,6 +46,10 @@ public class AiModelConfigEntity {
     @Schema(description = "是否启用，1 启用，0 停用", requiredMode = Schema.RequiredMode.REQUIRED)
     @TableField("enabled")
     private Boolean enabled;
+
+    @Schema(description = "是否默认配置，1 是，0 否")
+    @TableField("is_default")
+    private Boolean defaulted;
 
     @Schema(description = "创建时间", accessMode = Schema.AccessMode.READ_ONLY)
     @TableField("created_at")

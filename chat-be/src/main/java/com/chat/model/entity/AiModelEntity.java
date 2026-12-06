@@ -35,10 +35,6 @@ public class AiModelEntity {
     @TableField("api_key")
     private String apiKey;
 
-    @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.70", requiredMode = Schema.RequiredMode.REQUIRED)
-    @TableField("temperature")
-    private Double temperature;
-
     @Schema(description = "上下文窗口大小", example = "32768", requiredMode = Schema.RequiredMode.REQUIRED)
     @TableField("context_window")
     private Integer contextWindow;
@@ -50,6 +46,10 @@ public class AiModelEntity {
     @Schema(description = "是否启用，1 启用，0 停用", requiredMode = Schema.RequiredMode.REQUIRED)
     @TableField("enabled")
     private Boolean enabled;
+
+    @Schema(description = "是否默认模型，1 是，0 否")
+    @TableField("is_default")
+    private Boolean defaulted;
 
     @Schema(description = "备注", maxLength = 255)
     @TableField(value = "remark", updateStrategy = FieldStrategy.ALWAYS)

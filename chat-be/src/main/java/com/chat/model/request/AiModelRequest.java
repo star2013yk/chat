@@ -1,8 +1,6 @@
 package com.chat.model.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,11 +24,6 @@ public record AiModelRequest(
         @NotBlank(message = "密钥不能为空")
         @Size(max = 255, message = "密钥不能超过 255 个字符")
         String apiKey,
-        @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.7", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull(message = "温度不能为空")
-        @DecimalMin(value = "0.0", message = "温度不能小于 0")
-        @DecimalMax(value = "2.0", message = "温度不能大于 2")
-        Double temperature,
         @Schema(description = "上下文窗口大小", example = "32768", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull(message = "上下文窗口不能为空")
         @Min(value = 1, message = "上下文窗口至少为 1")

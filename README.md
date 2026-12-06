@@ -25,7 +25,7 @@ chat
 
 默认接本机 LM Studio 的 OpenAI 兼容接口。当前已加载的模型是 `qwen3-8b`，服务地址 `http://127.0.0.1:1234`。
 
-模型参数不放在配置文件里，而是存在数据库：`ai_model` 存模型的地址、密钥、模型名、温度和超时，`ai_model_config` 存可选的核采样、最大 token 和系统提示词；每次对话按请求选中的模型和配置即时构建客户端。
+模型参数不放在配置文件里，而是存在数据库：`ai_model` 存模型的地址、密钥、模型名和超时，`ai_model_config` 存采样温度、可选的核采样、最大 token 和系统提示词；每次对话按请求选中的模型和配置即时构建客户端。
 
 - 建表脚本：`chat-be/src/main/resources/db/ai_model.sql`
 - 维护方式：`/api/admin/models` 和 `/api/admin/model-configs` 接口，或直接改表

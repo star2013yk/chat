@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ChatView from '../views/ChatView.vue'
-import DecomposeView from '../views/DecomposeView.vue'
+import TalkView from '../views/TalkView.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
 import ModelView from '../views/ModelView.vue'
 import ModelConfigView from '../views/ModelConfigView.vue'
@@ -19,9 +19,9 @@ const router = createRouter({
       component: ChatView
     },
     {
-      path: '/decompose',
-      name: 'decompose',
-      component: DecomposeView
+      path: '/talk',
+      name: 'talk',
+      component: TalkView
     },
     {
       path: '/admin',

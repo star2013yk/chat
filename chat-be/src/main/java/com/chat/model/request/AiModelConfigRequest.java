@@ -20,6 +20,11 @@ public record AiModelConfigRequest(
         @Schema(description = "系统提示词", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "系统提示词不能为空")
         String systemPrompt,
+        @Schema(description = "采样温度", minimum = "0", maximum = "2", example = "0.7", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull(message = "温度不能为空")
+        @DecimalMin(value = "0.0", message = "温度不能小于 0")
+        @DecimalMax(value = "2.0", message = "温度不能大于 2")
+        Double temperature,
         @Schema(description = "核采样概率，留空表示不设置", minimum = "0", maximum = "1")
         @DecimalMin(value = "0.0", message = "核采样概率不能小于 0")
         @DecimalMax(value = "1.0", message = "核采样概率不能大于 1")

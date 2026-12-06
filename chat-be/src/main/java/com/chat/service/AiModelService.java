@@ -6,6 +6,7 @@ import com.chat.common.NotFoundException;
 import com.chat.model.entity.AiModelEntity;
 import com.chat.model.AiModel;
 import com.chat.mapper.AiModelMapper;
+import com.chat.openai.base.ChatClientFactory;
 import com.chat.model.request.AiModelPageQuery;
 import com.chat.model.request.AiModelRequest;
 import com.chat.common.PageResult;
@@ -21,6 +22,7 @@ import java.util.List;
 public class AiModelService {
 
     private final AiModelMapper models;
+    private final ChatClientFactory clients;
 
     public PageResult<AiModel> page(AiModelPageQuery request) {
         long pageNo = request.pageNo();
@@ -64,6 +66,7 @@ public class AiModelService {
         if (models.deleteById(id) == 0) {
             throw new NotFoundException("模型不存在");
         }
+        clients.evictModel(id);
     }
 
     public AiModel updateEnabled(long id, boolean enabled) {

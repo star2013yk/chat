@@ -3,6 +3,7 @@ package com.chat.openai;
 import com.chat.model.AiModel;
 import com.chat.model.response.AiModelConfig;
 import com.chat.model.response.ChatTurn;
+import com.chat.openai.base.DefaultOpenAiService;
 import com.chat.openai.model.ChatStreamEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.metadata.Usage;
@@ -17,12 +18,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OpenAiChatFlowService {
 
-    private final OpenAiChatService openAiChatService;
+    private final DefaultOpenAiService clients;
 
     /** 用已经取好的模型和配置订阅输出，转成前端可以逐段渲染的事件流。 */
     public Flux<ChatStreamEvent> stream(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-        // 这里只组装流，真正请求模型发生在 ChatService 的调用方订阅之后
-        Flux<ChatResponse> responses = openAiChatService.stream(model, config, turns);
+        // 这里只组装流，真正请求模型发生在调用方订阅之后。系统提示词用客户端上的默认值。
+        Flux<ChatResponse> responses = clients.client(model, config)
+                .prompt()
+                .messages(ChatMessages.from(turns))
+                .stream()
+                .chatResponse();
         // defer 让计时从订阅开始，而不是从创建这条流开始
         return Flux.defer(() -> toEvents(responses));
     }
@@ -36,7 +41,7 @@ public class OpenAiChatFlowService {
         int[] promptTokens = {0};
         int[] completionTokens = {0};
         return responses.concatMap(response -> {
-                    remember(response == null ? null : response.getMetadata().getUsage(), promptTokens, completionTokens);
+                    remember(response.getMetadata().getUsage(), promptTokens, completionTokens);
                     String visible = filter.accept(chunkText(response));
                     // 还在思考标签里、或只收到半个标签时，这一段先不发给前端
                     if (visible.isEmpty()) {
@@ -70,8 +75,10 @@ public class OpenAiChatFlowService {
 
     /** 一个增量里的正文。没有输出时返回空串，交给过滤器决定要不要下发。 */
     private static String chunkText(ChatResponse response) {
-        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+        if (response == null || response.getResult() == null) {
             return "";
+        } else {
+            response.getResult();
         }
         String text = response.getResult().getOutput().getText();
         return text == null ? "" : text;

@@ -18,6 +18,6 @@ public class PageQuery {
     }
 
     public long pageSize() {
-        return Math.min(Math.max(size, 1), 100);
+        return Math.clamp(size, 1, 100);
     }
 }

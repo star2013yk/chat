@@ -16,11 +16,11 @@ export async function fetchEnabledConfigs(modelId) {
   return data
 }
 
-export async function decomposeQuestion(question, plannerModelId, plannerConfigId, executorModelId, executorConfigId) {
-  const response = await fetch('/api/demo/decompose', {
+export async function sendTalk(messages) {
+  const response = await fetch('/api/talk', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, plannerModelId, plannerConfigId, executorModelId, executorConfigId })
+    body: JSON.stringify({ messages })
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {

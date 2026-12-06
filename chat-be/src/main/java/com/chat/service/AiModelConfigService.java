@@ -107,6 +107,7 @@ public class AiModelConfigService {
         existing.setModelId(request.modelId());
         existing.setName(request.name().trim());
         existing.setSystemPrompt(request.systemPrompt().trim());
+        existing.setTemperature(request.temperature());
         existing.setTopP(request.topP());
         existing.setMaxTokens(request.maxTokens());
         existing.setEnabled(request.enabled());
