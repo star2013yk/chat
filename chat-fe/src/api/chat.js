@@ -16,6 +16,19 @@ export async function fetchEnabledConfigs(modelId) {
   return data
 }
 
+export async function decomposeQuestion(question, plannerModelId, plannerConfigId, executorModelId, executorConfigId) {
+  const response = await fetch('/api/demo/decompose', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, plannerModelId, plannerConfigId, executorModelId, executorConfigId })
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(data.message || '请求失败')
+  }
+  return data
+}
+
 export async function sendMessage(modelId, configId, messages) {
   const response = await fetch('/api/chat', {
     method: 'POST',

@@ -1,8 +1,8 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { HardwareChipOutline, Person } from '@vicons/ionicons5'
-import { NAvatar, NButton, NButtonGroup, NCard, NEmpty, NIcon, NInput, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NSelect } from 'naive-ui'
+import { ChatbubbleEllipsesOutline, FlashOutline, GitNetworkOutline, HardwareChipOutline, Person } from '@vicons/ionicons5'
+import { NAvatar, NButton, NCard, NEmpty, NIcon, NInput, NLayout, NLayoutContent, NLayoutFooter, NLayoutHeader, NLayoutSider, NMenu, NSelect } from 'naive-ui'
 import { useChatStore, useStreamChatStore } from '../stores/chat'
 
 const route = useRoute()
@@ -13,6 +13,31 @@ const store = computed(() => (route.name === 'stream' ? streamStore : batchStore
 const draft = ref('')
 const scroller = ref(null)
 const box = ref(null)
+
+const menus = [
+  {
+    label: '一次性回答',
+    key: 'chat',
+    icon: () => h(NIcon, null, { default: () => h(ChatbubbleEllipsesOutline) })
+  },
+  {
+    label: '流式回答',
+    key: 'stream',
+    icon: () => h(NIcon, null, { default: () => h(FlashOutline) })
+  },
+  {
+    label: '问题拆解',
+    key: 'decompose',
+    icon: () => h(NIcon, null, { default: () => h(GitNetworkOutline) })
+  }
+]
+
+const active = computed(() => route.name)
+const crumb = computed(() => (route.name === 'stream' ? '流式回答' : '一次性回答'))
+
+function go(key) {
+  router.push({ name: key })
+}
 
 const modelOptions = computed(() => store.value.models.map((item) => ({
   label: `${item.name} · ${item.modelCode}`,
@@ -88,14 +113,14 @@ function formatElapsed(value) {
 </script>
 
 <template>
-  <n-layout class="admin-layout chat-layout">
+  <n-layout has-sider class="admin-layout">
+    <n-layout-sider bordered :width="220" :native-scrollbar="false">
+      <div class="admin-logo">Chat</div>
+      <n-menu :value="active" :options="menus" @update:value="go" />
+    </n-layout-sider>
+    <n-layout class="chat-layout">
     <n-layout-header bordered class="admin-header">
-      <div class="chat-heading">
-        <n-button-group>
-          <n-button :type="route.name === 'chat' ? 'primary' : 'default'" @click="router.push('/')">一次性回答</n-button>
-          <n-button :type="route.name === 'stream' ? 'primary' : 'default'" @click="router.push('/stream')">流式回答</n-button>
-        </n-button-group>
-      </div>
+      <span class="admin-crumb">对话 / {{ crumb }}</span>
       <n-button quaternary @click="router.push('/admin')">后台管理</n-button>
     </n-layout-header>
     <n-layout-content
@@ -187,5 +212,6 @@ function formatElapsed(value) {
       </div>
     </n-layout-content>
     <n-layout-footer class="admin-footer">Chat</n-layout-footer>
+    </n-layout>
   </n-layout>
 </template>

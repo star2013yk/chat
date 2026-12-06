@@ -31,13 +31,21 @@ public class OpenAiChatService {
 
     /** 用指定模型和配置完成一次补全，返回模型原文和用量。 */
     public OpenAiCompletion complete(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
+        return invoke(prompt(model, config, turns, false));
+    }
+
+    /** 用调用方给定的系统提示词做单轮补全，不读取配置表里的系统提示词。 */
+    public OpenAiCompletion complete(AiModel model, AiModelConfig config, String system, String user) {
+        return invoke(client(model, config, false).prompt().system(system).user(user));
+    }
+
+    private OpenAiCompletion invoke(ChatClient.ChatClientRequestSpec spec) {
         long started = System.nanoTime();
-        ChatResponse response = prompt(model, config, turns, false).call().chatResponse();
+        ChatResponse response = spec.call().chatResponse();
         long elapsedMs = (System.nanoTime() - started) / 1_000_000;
 
         String text = "";
-        if (response != null && response.getResult() != null) {
-            response.getResult().getOutput();
+        if (response != null && response.getResult() != null && response.getResult().getOutput() != null) {
             text = response.getResult().getOutput().getText();
         }
         Usage usage = response == null ? null : response.getMetadata().getUsage();
