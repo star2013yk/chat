@@ -15,6 +15,7 @@ public record AiModelConfig(
         @Schema(description = "核采样概率") Double topP,
         @Schema(description = "最大生成 token") Integer maxTokens,
         @Schema(description = "是否启用") Boolean enabled,
+        @Schema(description = "是否默认配置") boolean defaulted,
         @Schema(description = "创建时间") LocalDateTime createdAt,
         @Schema(description = "更新时间") LocalDateTime updatedAt) {
 }

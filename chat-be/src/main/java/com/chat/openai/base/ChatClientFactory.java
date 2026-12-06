@@ -1,4 +1,4 @@
-package com.chat.openai;
+package com.chat.openai.base;
 
 import com.chat.model.AiModel;
 import com.chat.model.response.AiModelConfig;
@@ -52,11 +52,6 @@ public class ChatClientFactory {
         ChatClient client = build(model, config);
         clients.put(config.id(), new Cached(model.id(), model.updatedAt(), config.updatedAt(), client));
         return client;
-    }
-
-    /** 改完配置后可以顺手清掉，不清也行，下一次调用会因为 updated_at 变化自动重建。 */
-    public void evict(long configId) {
-        clients.remove(configId);
     }
 
     /** 删除模型时调用，把挂在它下面的配置客户端一起清掉。 */

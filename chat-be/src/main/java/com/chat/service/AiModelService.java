@@ -6,7 +6,7 @@ import com.chat.common.NotFoundException;
 import com.chat.model.entity.AiModelEntity;
 import com.chat.model.AiModel;
 import com.chat.mapper.AiModelMapper;
-import com.chat.openai.ChatClientFactory;
+import com.chat.openai.base.ChatClientFactory;
 import com.chat.model.request.AiModelPageQuery;
 import com.chat.model.request.AiModelRequest;
 import com.chat.common.PageResult;

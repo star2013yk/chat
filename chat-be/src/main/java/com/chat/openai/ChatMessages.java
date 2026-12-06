@@ -9,12 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 把接口里的对话记录转成 Spring AI 的消息。 */
-final class ChatMessages {
+public final class ChatMessages {
 
     private ChatMessages() {
     }
 
-    static List<Message> from(List<ChatTurn> turns) {
+    public static List<Message> from(List<ChatTurn> turns) {
         List<Message> history = new ArrayList<>();
         for (ChatTurn turn : turns) {
             if ("assistant".equals(turn.role())) {

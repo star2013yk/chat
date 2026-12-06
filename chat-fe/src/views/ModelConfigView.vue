@@ -16,7 +16,7 @@ import {
   NTag,
   useMessage
 } from 'naive-ui'
-import { createModelConfig, listModelConfigs, listModels, updateModelConfig, updateModelConfigEnabled } from '../api/model'
+import { createModelConfig, listModelConfigs, listModels, updateModelConfig, updateModelConfigEnabled, useDefaultConfig } from '../api/model'
 
 const message = useMessage()
 const rows = ref([])
@@ -62,18 +62,31 @@ const columns = [
     render: (row) => h(NTag, { type: row.enabled ? 'success' : 'default', size: 'small' }, { default: () => (row.enabled ? '启用' : '停用') })
   },
   {
+    title: '默认',
+    key: 'defaulted',
+    width: 80,
+    align: 'center',
+    render: (row) => (row.defaulted ? '是' : '否')
+  },
+  {
     title: '操作',
     key: 'actions',
-    width: 140,
+    width: 240,
     align: 'center',
-    render: (row) => h(NSpace, { justify: 'center' }, {
+    render: (row) => h(NSpace, { justify: 'center', wrap: false }, {
       default: () => [
         h(NButton, {
           text: true,
           type: row.enabled ? 'warning' : 'success',
           onClick: () => toggleEnabled(row)
         }, { default: () => (row.enabled ? '禁用' : '启用') }),
-        h(NButton, { text: true, type: 'primary', onClick: () => startEdit(row) }, { default: () => '编辑' })
+        h(NButton, { text: true, type: 'primary', onClick: () => startEdit(row) }, { default: () => '编辑' }),
+        h(NButton, {
+          text: true,
+          type: row.enabled && !row.defaulted ? 'primary' : undefined,
+          disabled: !row.enabled || row.defaulted,
+          onClick: () => setDefault(row)
+        }, { default: () => '设为默认配置' })
       ]
     })
   }
@@ -167,6 +180,16 @@ function startEdit(row) {
   open.value = true
 }
 
+async function setDefault(row) {
+  try {
+    await useDefaultConfig(row.id)
+    message.success('已设为默认配置，并写入 Redis')
+    await load()
+  } catch (error) {
+    message.error(error.message || '设置默认配置失败')
+  }
+}
+
 async function toggleEnabled(row) {
   const enabled = !row.enabled
   try {
@@ -244,7 +267,7 @@ async function save() {
         :loading="loading"
         :pagination="pagination"
         :row-key="(row) => row.id"
-        :scroll-x="1100"
+        :scroll-x="1240"
         @update:page="onPage"
         @update:page-size="onPageSize"
       />

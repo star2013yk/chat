@@ -7,6 +7,7 @@ import com.chat.model.request.AiModelEnabledRequest;
 import com.chat.model.response.AiModelConfig;
 import com.chat.model.response.EnabledModelConfig;
 import com.chat.service.AiModelConfigService;
+import com.chat.service.DefaultModelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ import java.util.List;
 public class ModelConfigController {
 
     private final AiModelConfigService service;
+    private final DefaultModelService defaultModelService;
 
     @Operation(summary = "查询已启用的模型配置", description = "按模型返回启用中的配置，供对话选择。")
     @GetMapping("/api/models/{modelId}/configs")
@@ -61,6 +63,13 @@ public class ModelConfigController {
     public AiModelConfig update(@Parameter(description = "配置主键") @PathVariable long id,
                                  @Valid @RequestBody AiModelConfigRequest request) {
         return service.update(id, request);
+    }
+
+    @Operation(summary = "设为默认配置", description = "同一模型只保留这一条默认配置，并把该模型和配置写入 Redis。")
+    @PutMapping("/api/admin/model-configs/{id}/default")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void useDefault(@Parameter(description = "配置主键") @PathVariable long id) {
+        defaultModelService.useConfig(id);
     }
 
     @Operation(summary = "启用或禁用模型配置", description = "只修改启用状态。禁用后对话不能再选择这条配置。")

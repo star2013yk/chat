@@ -6,6 +6,7 @@ import com.chat.model.request.AiModelPageQuery;
 import com.chat.model.request.AiModelRequest;
 import com.chat.model.response.EnabledModel;
 import com.chat.service.AiModelService;
+import com.chat.service.DefaultModelService;
 import com.chat.common.PageResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -31,6 +32,7 @@ import java.util.List;
 public class ModelController {
 
     private final AiModelService service;
+    private final DefaultModelService defaultModelService;
 
     @Operation(summary = "查询已启用模型", description = "返回启用状态的模型，供对话页选择。不返回密钥和接口地址。")
     @GetMapping("/api/models/enabled")
@@ -71,6 +73,13 @@ public class ModelController {
             @Parameter(description = "模型主键") @PathVariable long id,
             @Valid @RequestBody AiModelEnabledRequest request) {
         return service.updateEnabled(id, request.enabled());
+    }
+
+    @Operation(summary = "设为默认模型", description = "使用该模型已设置的默认配置，把模型和配置写入 Redis。没有默认配置时返回 400。")
+    @PutMapping("/api/admin/models/{id}/default")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void useDefault(@Parameter(description = "模型主键") @PathVariable long id) {
+        defaultModelService.useModel(id);
     }
 
     @Operation(summary = "删除模型", description = "按主键删除模型。删除成功无响应体，模型不存在时返回 404。")

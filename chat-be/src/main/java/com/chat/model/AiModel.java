@@ -14,6 +14,7 @@ public record AiModel(
         @Schema(description = "上下文窗口大小", example = "32768") Integer contextWindow,
         @Schema(description = "请求超时秒数", example = "120") Integer timeoutSeconds,
         @Schema(description = "是否启用") boolean enabled,
+        @Schema(description = "是否默认模型") boolean defaulted,
         @Schema(description = "备注", maxLength = 255) String remark,
         @Schema(description = "创建时间", accessMode = Schema.AccessMode.READ_ONLY) LocalDateTime createdAt,
         @Schema(description = "更新时间", accessMode = Schema.AccessMode.READ_ONLY) LocalDateTime updatedAt) {

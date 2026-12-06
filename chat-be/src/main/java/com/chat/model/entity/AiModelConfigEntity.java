@@ -47,6 +47,10 @@ public class AiModelConfigEntity {
     @TableField("enabled")
     private Boolean enabled;
 
+    @Schema(description = "是否默认配置，1 是，0 否")
+    @TableField("is_default")
+    private Boolean defaulted;
+
     @Schema(description = "创建时间", accessMode = Schema.AccessMode.READ_ONLY)
     @TableField("created_at")
     private LocalDateTime createdAt;

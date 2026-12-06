@@ -17,7 +17,7 @@ import {
   useDialog,
   useMessage
 } from 'naive-ui'
-import { createModel, deleteModel, listModels, updateModel, updateModelEnabled } from '../api/model'
+import { createModel, deleteModel, listModels, updateModel, updateModelEnabled, useDefaultModel } from '../api/model'
 
 const dialog = useDialog()
 const message = useMessage()
@@ -63,9 +63,16 @@ const columns = [
     render: (row) => h(NTag, { type: row.enabled ? 'success' : 'default', size: 'small' }, { default: () => (row.enabled ? '启用' : '停用') })
   },
   {
+    title: '默认',
+    key: 'defaulted',
+    width: 80,
+    align: 'center',
+    render: (row) => (row.defaulted ? '是' : '否')
+  },
+  {
     title: '操作',
     key: 'actions',
-    width: 200,
+    width: 280,
     align: 'center',
     render: (row) => h(NSpace, { justify: 'center' }, {
       default: () => [
@@ -75,6 +82,12 @@ const columns = [
           onClick: () => toggleEnabled(row)
         }, { default: () => (row.enabled ? '禁用' : '启用') }),
         h(NButton, { text: true, type: 'primary', onClick: () => startEdit(row) }, { default: () => '编辑' }),
+        h(NButton, {
+          text: true,
+          type: row.enabled && !row.defaulted ? 'primary' : undefined,
+          disabled: !row.enabled || row.defaulted,
+          onClick: () => setDefault(row)
+        }, { default: () => '设为默认' }),
         h(NButton, { text: true, type: 'error', onClick: () => remove(row) }, { default: () => '删除' })
       ]
     })
@@ -136,6 +149,25 @@ function onPageSize(size) {
   pagination.pageSize = size
   pagination.page = 1
   load()
+}
+
+async function setDefault(row) {
+  try {
+    await useDefaultModel(row.id)
+    message.success('已设为默认，并写入 Redis')
+    await load()
+  } catch (error) {
+    const text = error.message || '设置默认模型失败'
+    if (text.includes('没有默认配置') || text.includes('已停用')) {
+      dialog.warning({
+        title: '无法设为默认',
+        content: text,
+        positiveText: '知道了'
+      })
+      return
+    }
+    message.error(text)
+  }
 }
 
 function startCreate() {
@@ -254,7 +286,7 @@ function remove(row) {
         :loading="loading"
         :pagination="pagination"
         :row-key="(row) => row.id"
-        :scroll-x="1180"
+        :scroll-x="1360"
         @update:page="onPage"
         @update:page-size="onPageSize"
       />

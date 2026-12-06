@@ -47,6 +47,10 @@ public class AiModelEntity {
     @TableField("enabled")
     private Boolean enabled;
 
+    @Schema(description = "是否默认模型，1 是，0 否")
+    @TableField("is_default")
+    private Boolean defaulted;
+
     @Schema(description = "备注", maxLength = 255)
     @TableField(value = "remark", updateStrategy = FieldStrategy.ALWAYS)
     private String remark;
