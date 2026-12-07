@@ -49,6 +49,10 @@ export function updateModelEnabled(id, enabled) {
   }).then((response) => read(response, '状态修改失败'))
 }
 
+export function loadDefaultModel() {
+  return fetch('/api/admin/default-model').then((response) => read(response, '无法读取 Redis 缓存'))
+}
+
 export function useDefaultModel(id) {
   return fetch(`/api/admin/models/${id}/default`, { method: 'PUT' }).then((response) => read(response, '设置默认模型失败'))
 }
