@@ -5,6 +5,7 @@ import com.chat.model.request.AiModelEnabledRequest;
 import com.chat.model.request.AiModelPageQuery;
 import com.chat.model.request.AiModelRequest;
 import com.chat.model.response.EnabledModel;
+import com.chat.openai.model.DefaultModelSnapshot;
 import com.chat.service.AiModelService;
 import com.chat.service.DefaultModelService;
 import com.chat.common.PageResult;
@@ -15,6 +16,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -73,6 +75,16 @@ public class ModelController {
             @Parameter(description = "模型主键") @PathVariable long id,
             @Valid @RequestBody AiModelEnabledRequest request) {
         return service.updateEnabled(id, request.enabled());
+    }
+
+    @Operation(summary = "查看 Redis 默认配置", description = "返回当前写入 Redis 的默认模型和配置。还没有设置时返回 204。")
+    @GetMapping("/api/admin/default-model")
+    public ResponseEntity<DefaultModelSnapshot> currentDefault() {
+        DefaultModelSnapshot snapshot = defaultModelService.current();
+        if (snapshot == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(snapshot);
     }
 
     @Operation(summary = "设为默认模型", description = "使用该模型已设置的默认配置，把模型和配置写入 Redis。没有默认配置时返回 400。")

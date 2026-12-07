@@ -1,277 +1,71 @@
 # 3 OpenAI 使用
 
-`chat-be` 不使用 Spring AI 的自动装配。模型地址、密钥和采样参数都在数据库里，每次对话按所选模型临时建一个客户端。依赖只要这两个：
+项目里所有对大模型的调用都走 OpenAI 兼容接口，用的是 Spring AI 的 `OpenAiChatModel` 和 `ChatClient`。模型地址、密钥、超时在模型表，温度、topP、最大 token、系统提示词在配置表。每次对话用哪一套，由业务决定，不在 `application.yml` 里写死一个全局模型。
 
-- `spring-ai-openai`：OpenAI 兼容的 `OpenAiChatModel`
-- `spring-ai-client-chat`：`ChatClient`，负责发提示词和读取结果
+因此不要引入 `spring-ai-starter-model-openai`。那个 starter 会按配置文件装配一个全局客户端，和「模型存在库里、按次选用」是冲突的。依赖只保留 `spring-ai-openai` 和 `spring-ai-client-chat`。
 
-不要引入 `spring-ai-starter-model-openai`。那个 starter 会按配置文件创建一个全局模型，和「模型存在库里」的做法冲突。
+## 设计思路
 
-## 调用链
+调用拆成三层，避免对话逻辑和建客户端搅在一起。
 
-控制器只认识 `ChatService`。查模型、校验配置都在 `ChatService`，真正打 OpenAI 兼容接口的代码在 `com.chat.openai`。
+业务层只做校验和选择。`ChatService` 处理指定模型和配置的一次性回答、流式回答。`TalkService` 处理普通对话，固定用当前默认模型。`DefaultModelService` 在后台把某个模型或某条配置设为默认时，把调用要用的字段写入 Redis。
 
-一次性回答：
+OpenAI 层只负责发请求。`OpenAiChatService` 做一次性补全，带回原文、token 和耗时。`OpenAiChatFlowService` 做流式补全，把模型的增量收成前端能逐段渲染的事件。两个服务都不查库，调用方必须先把模型和配置准备好。消息格式也只有一处转换：`assistant` 当成助手消息，其余当成用户消息。
 
-```text
-POST /api/chat
-  -> ChatController.chat
-  -> ChatService.reply
-  -> OpenAiChatService.complete
-```
+底座负责客户端从哪来。`ChatClientFactory` 按「模型 + 配置」准备 `ChatClient`。`DefaultOpenAiService` 是取客户端的入口：普通对话读 Redis 里的默认快照，指定模型的对话直接把已经查好的模型和配置交进来。
 
-流式回答：
+客户端按配置主键缓存，不按模型缓存。Spring AI 2.0 里，请求一旦带了自己的 options，就会整份替换模型上的 options，两边不会合并。所以地址、密钥、模型名、超时和采样参数必须写进同一份 options，一份配置对应一个客户端。系统提示词设成这个客户端的默认提示词，后面发消息时不用再传一遍。
 
-```text
-POST /api/chat/stream
-  -> ChatController.stream
-  -> ChatService.stream
-  -> OpenAiChatFlowService.stream
-  -> OpenAiChatService.stream
-```
+`ChatClient` 里面是 HTTP 连接池，每次新建都贵，所以必须复用。缓存是否失效看两张表的 `updated_at`：改了模型（地址、密钥、超时）或改了配置（温度、提示词等），时间戳变了，下一次调用就重建。不用重启，也不用手动清缓存。删除模型时，挂在它下面的客户端一起丢掉。
 
-`ChatService.conversation` 会先确认：
+普通对话和另外两种对话的差别只在「模型和配置从哪来」。普通对话不让前端选，读 Redis 键 `chat:default-model`。后台设置默认模型或默认配置时才写入。里面只放调用需要的字段：模型主键、名称、模型名、地址、密钥、超时，以及配置主键、系统提示词、温度、topP、最大 token、写入时间。Redis 里还没有默认模型时，直接拒绝，提示先去模型管理里设置。指定模型的一次性回答和流式回答不读这份快照，但仍然走同一个工厂，配置没变就复用已有客户端。
 
-- 模型存在且已启用
-- 最后一条消息是用户输入
-- 配置已启用，并且属于这个模型
+地址在交给 SDK 之前要整理。openai-java 会在根地址后面自己拼 `/chat/completions`。用户如果把完整补全地址粘进来，要先去掉末尾的 `/chat/completions` 或 `/completions`，否则会拼两次，接口 404。根地址没有 `/v1`、`/v2`、`/v1beta` 这种版本段时，自动补上 `/v1`。
 
-通过之后才把 `AiModel`、`AiModelConfig` 和消息列表交给 OpenAI 层。
-
-## 调用链实现
-
-控制器不直接碰 OpenAI。一次性回答返回 JSON，流式回答拿到 `Flux` 后再用 `SseEmitter` 按段写出。下面只留调用路径，控制器里取消订阅、超时结束的处理没有贴进来。
-
-```java
-@PostMapping
-public ChatReply chat(@Valid @RequestBody ChatRequest request) {
-    return chatService.reply(request);
-}
-
-@PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-public SseEmitter stream(@Valid @RequestBody ChatRequest request, HttpServletResponse response) {
-    response.setHeader("Cache-Control", "no-cache");
-    response.setHeader("X-Accel-Buffering", "no");
-    SseEmitter emitter = new SseEmitter(Duration.ofMinutes(10).toMillis());
-    var events = chatService.stream(request);
-    Schedulers.boundedElastic().schedule(() -> events.subscribe(
-            event -> emitter.send(SseEmitter.event().name(event.type()).data(event, MediaType.APPLICATION_JSON)),
-            emitter::completeWithError,
-            emitter::complete));
-    return emitter;
-}
-```
-
-`ChatService` 先取出这次对话要用的模型和配置，两条链路共用这一步，后面只是交给不同的 OpenAI 服务。
-
-```java
-private ChatConversation conversation(ChatRequest request) {
-    AiModel model = modelService.require(request.modelId());
-    if (!model.enabled()) {
-        throw new BadRequestException("这个模型已停用");
-    }
-    List<ChatTurn> turns = request.messages();
-    ChatTurn last = turns.get(turns.size() - 1);
-    if (!"user".equals(last.role())) {
-        throw new BadRequestException("最后一条消息必须是用户输入");
-    }
-    AiModelConfig config = configService.requireEnabled(request.configId());
-    if (!model.id().equals(config.modelId())) {
-        throw new BadRequestException("这个配置不属于所选模型");
-    }
-    return new ChatConversation(model, config, turns);
-}
-
-public ChatReply reply(ChatRequest request) {
-    ChatConversation conversation = conversation(request);
-    OpenAiCompletion completion = openAiChatService.complete(
-            conversation.model(), conversation.config(), conversation.turns());
-    return new ChatReply(
-            stripThinking(completion.text()),
-            completion.promptTokens(),
-            completion.completionTokens(),
-            completion.elapsedMs());
-}
-
-public Flux<ChatStreamEvent> stream(ChatRequest request) {
-    ChatConversation conversation = conversation(request);
-    return openAiChatFlowService.stream(conversation.model(), conversation.config(), conversation.turns());
-}
-```
-
-`OpenAiChatService` 是唯一建客户端、发请求的地方。`complete` 等整段结果，`stream` 只返回还没订阅的增量流。
-
-```java
-public OpenAiCompletion complete(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-    long started = System.nanoTime();
-    ChatResponse response = prompt(model, config, turns, false).call().chatResponse();
-    long elapsedMs = (System.nanoTime() - started) / 1_000_000;
-    String text = "";
-    if (response != null && response.getResult() != null && response.getResult().getOutput() != null) {
-        text = response.getResult().getOutput().getText();
-    }
-    Usage usage = response == null ? null : response.getMetadata().getUsage();
-    return new OpenAiCompletion(text == null ? "" : text,
-            tokens(usage == null ? null : usage.getPromptTokens()),
-            tokens(usage == null ? null : usage.getCompletionTokens()),
-            elapsedMs);
-}
-
-public Flux<ChatResponse> stream(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-    return prompt(model, config, turns, true).stream().chatResponse();
-}
-
-private ChatClient client(AiModel model, AiModelConfig config, boolean stream) {
-    int timeoutSeconds = model.timeoutSeconds() == null || model.timeoutSeconds() < 1 ? 120 : model.timeoutSeconds();
-    OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
-    options.model(model.modelCode());
-    options.temperature(model.temperature());
-    options.apiKey(model.apiKey());
-    options.baseUrl(normalizeBaseUrl(model.baseUrl()));
-    options.timeout(Duration.ofSeconds(timeoutSeconds));
-    options.maxRetries(0);
-    if (stream) {
-        options.streamUsage(true);
-    }
-    if (config.topP() != null) {
-        options.topP(config.topP());
-    }
-    if (config.maxTokens() != null) {
-        options.maxTokens(config.maxTokens());
-    }
-    return ChatClient.create(OpenAiChatModel.builder().options(options.build()).build());
-}
-```
-
-`OpenAiChatFlowService` 不再查库，只把上面的增量流转成前端事件。`Flux.defer` 保证计时从订阅开始。
-
-```java
-public Flux<ChatStreamEvent> stream(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-    Flux<ChatResponse> responses = openAiChatService.stream(model, config, turns);
-    return Flux.defer(() -> toEvents(responses));
-}
-
-private Flux<ChatStreamEvent> toEvents(Flux<ChatResponse> responses) {
-    long started = System.nanoTime();
-    ThinkTagFilter filter = new ThinkTagFilter();
-    int[] promptTokens = {0};
-    int[] completionTokens = {0};
-    return responses.concatMap(response -> {
-                remember(response == null ? null : response.getMetadata().getUsage(), promptTokens, completionTokens);
-                String visible = filter.accept(chunkText(response));
-                if (visible.isEmpty()) {
-                    return Flux.empty();
-                }
-                return Flux.just(ChatStreamEvent.delta(visible));
-            })
-            .concatWith(Flux.defer(() -> {
-                String tail = filter.finish();
-                long elapsedMs = (System.nanoTime() - started) / 1_000_000;
-                ChatStreamEvent done = ChatStreamEvent.done(promptTokens[0], completionTokens[0], elapsedMs);
-                if (tail.isEmpty()) {
-                    return Flux.just(done);
-                }
-                return Flux.just(ChatStreamEvent.delta(tail), done);
-            }))
-            .onErrorResume(exception -> Flux.just(ChatStreamEvent.error(exception.getMessage())));
-}
-```
-
-## 一次调用用哪些字段
-
-`OpenAiChatService.client` 每次新建 `OpenAiChatOptions`，不复用上一次的客户端。
-
-| 来源 | 字段 | 放进 options |
-| --- | --- | --- |
-| 模型 | `modelCode` | `model` |
-| 模型 | `temperature` | `temperature` |
-| 模型 | `apiKey` | `apiKey` |
-| 模型 | `baseUrl` | `baseUrl`，先做地址整理 |
-| 模型 | `timeoutSeconds` | `timeout`，缺省或小于 1 时按 120 秒 |
-| 配置 | `systemPrompt` | 非空才调用 `prompt.system(...)` |
-| 配置 | `topP` | 非空才设置 |
-| 配置 | `maxTokens` | 非空才设置 |
-
-另外固定 `maxRetries(0)`。失败就返回给调用方，不在 SDK 里自动重试，避免一次对话挂很久。
-
-流式调用额外打开 `streamUsage(true)`，这样结束时才能拿到提问 token 和回复 token。一次性调用不需要这个开关。
-
-消息角色只区分两类：`assistant` 转成 `AssistantMessage`，其余转成 `UserMessage`。
-
-## 地址怎么整理
-
-`normalizeBaseUrl` 给 openai-java 用。这个 SDK 会自己在根地址后面拼 `/chat/completions`。
-
-- 去掉首尾空格和末尾的 `/`
-- 如果粘进来的是完整接口，例如 `http://host/v1/chat/completions`，先去掉 `/chat/completions` 或 `/completions`，否则会拼成两次，接口 404
-- 根地址没有版本段（`/v1`、`/v2`、`/v1beta` 这种）时，自动补上 `/v1`
-
-所以库里既可以存 `http://127.0.0.1:1234`，也可以存带 `/v1` 的根地址，还可以直接存补全接口地址。
+超时没填或小于 1 秒时按 120 秒。对话不自动重试，避免一次请求挂很久。流式用量统计在建客户端时就打开，一次性调用不受影响，流式结束时才能拿到 token。
 
 ## 一次性回答
 
-`OpenAiChatService.complete` 走 `prompt.call().chatResponse()`，等整段生成结束后再返回 `OpenAiCompletion`：
+页面是 `/`，接口是 `POST /api/chat`。请求里带模型、配置和完整历史，最后一条必须是用户输入。
 
-- `text`：模型原文，可能还带着 `<think>...</think>`
-- `promptTokens`、`completionTokens`：用量缺失时按 0
-- `elapsedMs`：这次调用的耗时
+`ChatService` 先确认模型存在且已启用，配置已启用并且属于这个模型。不过这一关就返回普通错误，不会去打模型。通过之后把模型、配置和消息交给 `OpenAiChatService`。
 
-`ChatService.reply` 再去掉思考标签，空内容换成「模型没有返回内容」，对外是 `ChatReply`：`reply`、`promptTokens`、`completionTokens`、`elapsedMs`。
+`OpenAiChatService` 从工厂取出客户端，把历史消息发出去，然后一直等到整段回复结束。它记录从发出到回来的耗时，并读用量里的提问 token 和回复 token。用量缺失时按 0。这一层返回的是模型原文，思考标签还在。
 
-请求体：
+`ChatService` 收到原文后，用正则整段去掉 `<think>...</think>`，再作为回复返回。正文被删空，或模型什么都没回，就改成「模型没有返回内容」。对外的结果是：回复正文、提问 token、回复 token、耗时。
 
-```json
-{
-  "modelId": 1,
-  "configId": 1,
-  "messages": [
-    { "role": "user", "content": "你好" }
-  ]
-}
-```
-
-`messages` 要带上完整历史，最后一条必须是 `user`。
+这条链路适合要等完整答案、再统一展示的场景。思考过程不会一段段漏到页面上，因为过滤发生在整段文本已经到齐之后。
 
 ## 流式回答
 
-`OpenAiChatService.stream` 返回冷的 `Flux<ChatResponse>`。创建这条流的时候还不会请求模型，控制器订阅之后才开始。
+页面是 `/stream`，接口是 `POST /api/chat/stream`。模型和配置的校验与一次性回答相同，仍然先在 `ChatService` 里做完。参数不对时还是普通 JSON 错误，不是流。
 
-`OpenAiChatFlowService` 把每个增量收成前端事件 `ChatStreamEvent`：
+校验通过后，`OpenAiChatFlowService` 只把流组装好，这时候还没有请求模型。真正发出 HTTP 请求，是控制器订阅这条流的时候。耗时也从订阅开始算，而不是从创建这条流开始算。
 
-| type | 含义 | 主要字段 |
-| --- | --- | --- |
-| `delta` | 这一小段可见正文 | `text` |
-| `done` | 流正常结束 | `promptTokens`、`completionTokens`、`elapsedMs` |
-| `error` | 调用中途失败 | `message` |
+模型每吐出一小段，就收成一个事件推给前端：
 
-处理顺序：
+- `delta`：这一小段已经可以显示的正文
+- `done`：流正常结束，带上提问 token、回复 token 和耗时
+- `error`：调用中途失败，带上错误说明
 
-1. 按到达顺序读每个增量，记下最后一次非空的 token 用量。
-2. `ThinkTagFilter` 丢掉完整的 `<think>...</think>`。标签被拆到多个增量里时先攒着，确认不是标签后再下发。
-3. 流结束时把剩余的可见尾巴作为最后一条 `delta`，再发 `done`。耗时从订阅开始算。
-4. 调用失败不把连接直接打断，改成一条 `error` 事件，前端还能把已经收到的字留在页面上。
+思考标签不能等整段结束再删。`<think>` 和 `</think>` 经常被拆进不同的增量里，所以用 `ThinkTagFilter` 边收边挡：完整的思考块丢掉；标签还没收齐时先攒着，确认不是标签再下发；流结束时把剩下的可见尾巴作为最后一段正文，再发 `done`。没合上的思考块在结束时丢掉，不显示出来。
 
-控制器用 `SseEmitter` 按事件立刻写出，并带上 `Cache-Control: no-cache` 和 `X-Accel-Buffering: no`，避免代理把整段回复攒完再返回。异步超时在 `application.yml` 里是 10 分钟。客户端断开或超时时会取消订阅。
+用量通常要到最后一个增量才完整。中间某段带了用量就记下，后面有新的再覆盖。`done` 里用的是最后记下的那组数字。
 
-响应是 `text/event-stream`，每一段类似：
+控制器不用「直接返回一条响应式流」的方式。那样在 Spring MVC 里容易把多段攒齐了再一次性写出，页面上看不到逐字出来。这里用 `SseEmitter`：接口声明为 `text/event-stream`，每收到一个事件就写出并刷新。订阅放在独立线程上，这样控制器可以先把连接交回去。响应头加上不缓存，并关掉反向代理的缓冲。连接完成、超时或出错时取消订阅，避免模型还在生成、浏览器已经走了。单次流最长 10 分钟，和异步请求超时一致。
 
-```text
-event:delta
-data:{"type":"delta","text":"你"}
+调用失败时不把连接直接掐断，改成一条 `error` 事件。前端还能把已经显示出来的字留在页面上，并给出失败原因。
 
-event:done
-data:{"type":"done","promptTokens":12,"completionTokens":20,"elapsedMs":840}
-```
+前端不能假设一段 `delta` 就是一个字。模型经常一次推来一大截。页面上的打字机效果是前端自己排队、按帧放出的，不是后端一个字一个字推的。思考标签被滤掉之前，可见正文是空的，页面会先停在「正在思考」。
 
-参数错误（模型停用、配置不属于该模型、最后一条不是用户消息）发生在订阅之前，仍然是普通 JSON 错误，不是 SSE。
+## 需要注意的地方
 
-## 代码位置
-
-```text
-com.chat.service.ChatService              校验模型与配置，选择一次性或流式
-com.chat.openai.OpenAiChatService         建客户端、整理地址、发起补全
-com.chat.openai.OpenAiChatFlowService     把流式结果收成 delta / done / error
-com.chat.openai.ThinkTagFilter            流式过程中去掉 think 标签
-com.chat.openai.model.OpenAiCompletion    一次性调用的原文和用量
-com.chat.openai.model.ChatStreamEvent     流式事件
-```
+- 业务代码不要自己 new 模型客户端，也不要在流式服务里再查一次模型和配置。取客户端只走 `DefaultOpenAiService`，校验留在 `ChatService` 或 `TalkService`。
+- 改采样参数或系统提示词会改配置的更新时间，下一次调用才会换成新客户端。正在进行的那次流不会中途换参数。
+- 普通对话看的是 Redis 里的快照，不是数据库里的「当前默认」实时查询。设置默认之后才会更新这份快照。库里的配置后来又改了，只要没再次设为默认，普通对话仍用快照里的旧值。
+- 一次性回答和流式回答都会把本次请求的完整历史发出去。上下文窗口算的是系统提示词加这些历史，再加即将生成的回答。历史太长会直接被模型拒绝或被截断。
+- 两种回答过滤思考标签的时机不同。一次性是整段正则，流式是跨增量拼接。流式里如果把半个标签提前发给前端，页面上会闪出 `<think` 这种残片。
+- 流式的参数错误和调用错误不是同一种响应。校验失败是订阅前的 JSON；模型超时、网络失败是流里面的 `error` 事件。前端要分开处理。
+- 反向代理和开发服务器的代理超时要大于单次生成时间。项目里流式超时是 10 分钟，Vite 把 `/api` 的代理超时也放到了同一量级。中间如果有 Nginx，还要确认没有把 `text/event-stream` 缓冲住，否则打字机还是会一次性出现。
+- 用量字段在中间增量里经常是空的，只有最后一段才有数。记录用量时要跳过空值。直接把可能为空的 token 数当成整数用，流会在结束前被异常打断，前端收不到 `done`。
+- 对话不重试。模型抖动时用户会直接看到失败，需要自己再发一次。这是为了避免同一次提问在超时边缘被自动打两次。

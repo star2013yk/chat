@@ -11,6 +11,7 @@ import com.chat.model.entity.AiModelConfigEntity;
 import com.chat.model.entity.AiModelEntity;
 import com.chat.model.response.AiModelConfig;
 import com.chat.openai.base.DefaultModelStore;
+import com.chat.openai.model.DefaultModelSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,11 @@ public class DefaultModelService {
     private final AiModelMapper models;
     private final AiModelConfigMapper configs;
     private final DefaultModelStore store;
+
+    /** 读取 Redis 里当前的默认模型和配置。还没设置过时返回空。 */
+    public DefaultModelSnapshot current() {
+        return store.load();
+    }
 
     /** 用该模型已有的默认配置把它设为默认模型，并写入 Redis。 */
     @Transactional
