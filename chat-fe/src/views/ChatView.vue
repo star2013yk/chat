@@ -26,6 +26,11 @@ const configOptions = computed(() => store.value.configs.map((item) => ({
   value: item.id
 })))
 
+const promptOptions = computed(() => store.value.prompts.map((item) => ({
+  label: item.name,
+  value: item.id
+})))
+
 onMounted(() => {
   store.value.loadModels()
   box.value?.focus()
@@ -113,29 +118,49 @@ function formatElapsed(value) {
     <div class="chat-page">
       <el-card shadow="never" class="chat-panel">
         <div class="chat-toolbar">
-          <el-select
-            :model-value="store.modelId"
-            :disabled="store.sending || store.models.length === 0"
-            placeholder="选择模型"
-            style="width: 260px"
-            @update:model-value="store.selectModel"
-          >
-            <el-option v-for="item in modelOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-          <el-select
-            :model-value="store.configId"
-            :disabled="store.sending || store.configs.length === 0"
-            placeholder="选择配置"
-            style="width: 220px"
-            @update:model-value="store.selectConfig"
-          >
-            <el-option v-for="item in configOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
+          <label class="chat-field">
+            <span>模型</span>
+            <el-select
+              :model-value="store.modelId"
+              :disabled="store.sending || store.models.length === 0"
+              placeholder="选择模型"
+              style="width: 220px"
+              @update:model-value="store.selectModel"
+            >
+              <el-option v-for="item in modelOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </label>
+          <label class="chat-field">
+            <span>配置</span>
+            <el-select
+              :model-value="store.configId"
+              :disabled="store.sending || store.configs.length === 0"
+              clearable
+              placeholder="可选"
+              style="width: 180px"
+              @update:model-value="store.selectConfig"
+            >
+              <el-option v-for="item in configOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </label>
+          <label class="chat-field">
+            <span>系统提示词</span>
+            <el-select
+              :model-value="store.promptId"
+              :disabled="store.sending || store.prompts.length === 0"
+              clearable
+              placeholder="可选"
+              style="width: 180px"
+              @update:model-value="store.selectPrompt"
+            >
+              <el-option v-for="item in promptOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </label>
           <el-button class="toolbar-end" link :disabled="store.sending || store.messages.length === 0" @click="store.clear()">清空</el-button>
         </div>
 
         <div ref="scroller" class="transcript">
-          <el-empty v-if="store.messages.length === 0 && !store.sending" description="选好模型和配置后，在下面输入。只会列出已启用的模型和配置。" />
+          <el-empty v-if="store.messages.length === 0 && !store.sending" description="选好模型后在下面输入。配置可选，下拉只列出已启用的配置。" />
           <article v-for="(item, index) in store.messages" :key="index" class="msg" :class="item.role">
             <el-avatar :size="36" :style="{ background: item.role === 'user' ? '#409eff' : '#5b6b8a' }">
               <el-icon :size="18"><User v-if="item.role === 'user'" /><Cpu v-else /></el-icon>
@@ -168,7 +193,7 @@ function formatElapsed(value) {
           />
           <div class="actions">
             <span>Enter 发送，Shift+Enter 换行</span>
-            <el-button type="primary" :disabled="store.sending || store.configId == null || !draft.trim()" @click="submit">发送</el-button>
+            <el-button type="primary" :disabled="store.sending || store.modelId == null || !draft.trim()" @click="submit">发送</el-button>
           </div>
         </div>
       </el-card>

@@ -4,6 +4,7 @@ import TalkView from '../views/TalkView.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
 import ModelView from '../views/ModelView.vue'
 import ModelConfigView from '../views/ModelConfigView.vue'
+import ModelPromptView from '../views/ModelPromptView.vue'
 import RedisCacheView from '../views/RedisCacheView.vue'
 
 const router = createRouter({
@@ -43,6 +44,12 @@ const router = createRouter({
           name: 'model-configs',
           meta: { title: '模型配置' },
           component: ModelConfigView
+        },
+        {
+          path: 'model-prompts',
+          name: 'model-prompts',
+          meta: { title: '系统提示词' },
+          component: ModelPromptView
         },
         {
           path: 'redis-cache',

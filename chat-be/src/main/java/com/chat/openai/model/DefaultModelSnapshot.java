@@ -1,6 +1,6 @@
 package com.chat.openai.model;
 
-/** Redis 里保存的默认模型和默认配置，普通对话只读这一份。 */
+/** Redis 里保存的默认模型。普通对话只读这一份，不含配置。 */
 public record DefaultModelSnapshot(
         long modelId,
         String name,
@@ -8,10 +8,5 @@ public record DefaultModelSnapshot(
         String baseUrl,
         String apiKey,
         Integer timeoutSeconds,
-        long configId,
-        String systemPrompt,
-        double temperature,
-        Double topP,
-        Integer maxTokens,
         String savedAt) {
 }

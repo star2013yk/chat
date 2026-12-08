@@ -2,29 +2,28 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
-import { createModelConfig, listModelConfigs, listModels, updateModelConfig, updateModelConfigEnabled, useDefaultConfig } from '../api/model'
+import { createModelConfig, listEnabledModels, listModelConfigs, testModelConfig, updateModelConfig, updateModelConfigEnabled } from '../api/model'
 
 const rows = ref([])
-const models = ref([])
 const loading = ref(false)
 const open = ref(false)
 const saving = ref(false)
+const testing = ref(false)
 const editingId = ref(null)
-const search = reactive({ name: '', modelName: '', enabled: null })
+const models = ref([])
+const modelId = ref(null)
+const testInput = ref('')
+const testOutput = ref('')
+const search = reactive({ name: '', enabled: null })
 const form = reactive(blank())
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 
-onMounted(() => {
-  load()
-  loadModels()
-})
+onMounted(load)
 
 function blank() {
   return {
-    modelId: null,
     name: '',
     enabled: true,
-    systemPrompt: '',
     temperature: 0.7,
     topP: null,
     maxTokens: null
@@ -35,15 +34,6 @@ function rowIndex(index) {
   return (pagination.page - 1) * pagination.pageSize + index + 1
 }
 
-async function loadModels() {
-  try {
-    const data = await listModels({ current: 1, size: 100 })
-    models.value = data.records || []
-  } catch (error) {
-    ElMessage.error(error.message || '无法读取模型')
-  }
-}
-
 async function load() {
   loading.value = true
   try {
@@ -51,7 +41,6 @@ async function load() {
       current: pagination.page,
       size: pagination.pageSize,
       name: search.name,
-      modelName: search.modelName,
       enabled: search.enabled
     })
     rows.value = data.records || []
@@ -70,7 +59,6 @@ function searchPage() {
 
 function reset() {
   search.name = ''
-  search.modelName = ''
   search.enabled = null
   searchPage()
 }
@@ -83,30 +71,81 @@ function onPageSize() {
 function startCreate() {
   Object.assign(form, blank())
   editingId.value = null
+  resetTest()
   open.value = true
+  loadModels()
 }
 
 function startEdit(row) {
   Object.assign(form, {
-    modelId: row.modelId,
     name: row.name || '',
     enabled: row.enabled,
-    systemPrompt: row.systemPrompt || '',
     temperature: row.temperature ?? 0.7,
     topP: row.topP,
     maxTokens: row.maxTokens
   })
   editingId.value = row.id
+  resetTest()
   open.value = true
+  loadModels()
 }
 
-async function setDefault(row) {
+function resetTest() {
+  modelId.value = null
+  testInput.value = ''
+  testOutput.value = ''
+}
+
+async function loadModels() {
   try {
-    await useDefaultConfig(row.id)
-    ElMessage.success('已设为默认配置，并写入 Redis')
-    await load()
+    models.value = await listEnabledModels()
+    if (!models.value.some((item) => item.id === modelId.value)) {
+      modelId.value = models.value[0]?.id ?? null
+    }
   } catch (error) {
-    ElMessage.error(error.message || '设置默认配置失败')
+    models.value = []
+    modelId.value = null
+    ElMessage.error(error.message || '无法读取模型')
+  }
+}
+
+function configBody() {
+  if (!form.name.trim() || form.temperature == null) {
+    ElMessage.warning('请填写配置名称和温度')
+    return null
+  }
+  return {
+    name: form.name.trim(),
+    enabled: form.enabled,
+    temperature: Number(form.temperature),
+    topP: form.topP,
+    maxTokens: form.maxTokens
+  }
+}
+
+async function runTest() {
+  const config = configBody()
+  if (!config) {
+    return
+  }
+  if (modelId.value == null) {
+    ElMessage.warning('请选择已启用的模型')
+    return
+  }
+  if (!testInput.value.trim()) {
+    ElMessage.warning('请输入测试信息')
+    return
+  }
+  testing.value = true
+  testOutput.value = ''
+  try {
+    const data = await testModelConfig(modelId.value, config, testInput.value.trim())
+    testOutput.value = data.reply || '模型没有返回内容'
+  } catch (error) {
+    testOutput.value = ''
+    ElMessage.error(error.message || '测试失败')
+  } finally {
+    testing.value = false
   }
 }
 
@@ -122,20 +161,11 @@ async function toggleEnabled(row) {
 }
 
 async function save() {
-  if (form.modelId == null || !form.name.trim() || !form.systemPrompt.trim() || form.temperature == null) {
-    ElMessage.warning('请选择模型，并填写配置名称、系统提示词和温度')
+  const body = configBody()
+  if (!body) {
     return
   }
   saving.value = true
-  const body = {
-    modelId: form.modelId,
-    name: form.name.trim(),
-    enabled: form.enabled,
-    systemPrompt: form.systemPrompt.trim(),
-    temperature: Number(form.temperature),
-    topP: form.topP,
-    maxTokens: form.maxTokens
-  }
   try {
     if (editingId.value == null) {
       await createModelConfig(body)
@@ -160,9 +190,6 @@ async function save() {
       <el-form class="filter-form" inline @submit.prevent>
         <el-form-item label="配置名称">
           <el-input v-model="search.name" clearable placeholder="配置名称" style="width: 180px" @keyup.enter="searchPage" />
-        </el-form-item>
-        <el-form-item label="模型">
-          <el-input v-model="search.modelName" clearable placeholder="模型名称" style="width: 180px" @keyup.enter="searchPage" />
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="search.enabled" clearable placeholder="全部" style="width: 140px">
@@ -191,9 +218,7 @@ async function save() {
         <el-table-column label="序号" width="70" align="center">
           <template #default="{ $index }">{{ rowIndex($index) }}</template>
         </el-table-column>
-        <el-table-column prop="name" label="配置名称" min-width="140" />
-        <el-table-column prop="modelName" label="模型" width="140" />
-        <el-table-column prop="systemPrompt" label="系统提示词" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="name" label="配置名称" min-width="160" />
         <el-table-column prop="temperature" label="温度" width="80" align="center" />
         <el-table-column label="核采样" width="90" align="center">
           <template #default="{ row }">{{ row.topP ?? '—' }}</template>
@@ -206,14 +231,10 @@ async function save() {
             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="默认" width="80" align="center">
-          <template #default="{ row }">{{ row.defaulted ? '是' : '否' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="260" align="center">
+        <el-table-column label="操作" width="140" align="center">
           <template #default="{ row }">
             <el-button link :type="row.enabled ? 'warning' : 'success'" @click="toggleEnabled(row)">{{ row.enabled ? '禁用' : '启用' }}</el-button>
             <el-button link type="primary" @click="startEdit(row)">编辑</el-button>
-            <el-button link type="primary" :disabled="!row.enabled || row.defaulted" @click="setDefault(row)">设为默认配置</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -230,36 +251,64 @@ async function save() {
       </div>
     </el-card>
 
-    <el-drawer v-model="open" :title="editingId == null ? '创建配置' : '编辑配置'" size="520px">
-      <el-form :model="form" label-width="110px">
-        <el-form-item label="关联模型">
-          <el-select v-model="form.modelId" placeholder="选择模型" style="width: 100%">
-            <el-option v-for="item in models" :key="item.id" :label="item.name" :value="item.id" />
+    <el-dialog
+      v-model="open"
+      :title="editingId == null ? '创建配置' : '编辑配置'"
+      width="960px"
+      align-center
+      append-to-body
+    >
+      <div class="model-dialog">
+        <el-form :model="form" label-width="110px">
+          <el-form-item label="配置名称" required>
+            <el-input v-model="form.name" maxlength="64" />
+          </el-form-item>
+          <el-form-item label="启用">
+            <el-switch v-model="form.enabled" />
+          </el-form-item>
+          <el-form-item label="温度" required>
+            <el-input-number v-model="form.temperature" :min="0" :max="2" :step="0.1" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="核采样概率">
+            <el-input-number v-model="form.topP" :min="0" :max="1" :step="0.1" style="width: 100%" placeholder="不设置" />
+          </el-form-item>
+          <el-form-item label="最大 token">
+            <el-input-number v-model="form.maxTokens" :min="1" :precision="0" style="width: 100%" placeholder="不限制" />
+          </el-form-item>
+        </el-form>
+        <section class="model-test">
+          <div class="model-test-head">
+            <span>测试模型</span>
+            <el-button type="primary" :loading="testing" @click="runTest">测试模型</el-button>
+          </div>
+          <el-select v-model="modelId" placeholder="选择已启用的模型" style="width: 100%">
+            <el-option
+              v-for="item in models"
+              :key="item.id"
+              :label="`${item.name} · ${item.modelCode}`"
+              :value="item.id"
+            />
           </el-select>
-        </el-form-item>
-        <el-form-item label="配置名称">
-          <el-input v-model="form.name" maxlength="64" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.enabled" />
-        </el-form-item>
-        <el-form-item label="系统提示词">
-          <el-input v-model="form.systemPrompt" type="textarea" :autosize="{ minRows: 4, maxRows: 8 }" />
-        </el-form-item>
-        <el-form-item label="温度">
-          <el-input-number v-model="form.temperature" :min="0" :max="2" :step="0.1" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="核采样概率">
-          <el-input-number v-model="form.topP" :min="0" :max="1" :step="0.1" style="width: 100%" placeholder="不设置" />
-        </el-form-item>
-        <el-form-item label="最大 token">
-          <el-input-number v-model="form.maxTokens" :min="1" :precision="0" style="width: 100%" placeholder="不限制" />
-        </el-form-item>
-      </el-form>
+          <el-input
+            v-model="testInput"
+            type="textarea"
+            :autosize="{ minRows: 5, maxRows: 8 }"
+            placeholder="输入要发给模型的内容"
+          />
+          <span class="model-test-label">模型返回</span>
+          <el-input
+            :model-value="testOutput"
+            type="textarea"
+            readonly
+            :autosize="{ minRows: 6, maxRows: 10 }"
+            placeholder="模型返回内容"
+          />
+        </section>
+      </div>
       <template #footer>
         <el-button @click="open = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
-    </el-drawer>
+    </el-dialog>
   </div>
 </template>
