@@ -2,13 +2,16 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
-import { createModel, deleteModel, listModels, updateModel, updateModelEnabled, useDefaultModel } from '../api/model'
+import { createModel, deleteModel, listModels, testModel, updateModel, updateModelEnabled, useDefaultModel } from '../api/model'
 
 const rows = ref([])
 const loading = ref(false)
 const open = ref(false)
 const saving = ref(false)
+const testing = ref(false)
 const editingId = ref(null)
+const testInput = ref('')
+const testOutput = ref('')
 const search = reactive({ name: '', modelCode: '', enabled: null })
 const form = reactive(blank())
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
@@ -75,7 +78,7 @@ async function setDefault(row) {
     await load()
   } catch (error) {
     const text = error.message || '设置默认模型失败'
-    if (text.includes('没有默认配置') || text.includes('已停用')) {
+    if (text.includes('已停用')) {
       ElMessageBox.alert(text, '无法设为默认', { type: 'warning', confirmButtonText: '知道了' })
       return
     }
@@ -86,6 +89,8 @@ async function setDefault(row) {
 function startCreate() {
   Object.assign(form, blank())
   editingId.value = null
+  testInput.value = ''
+  testOutput.value = ''
   open.value = true
 }
 
@@ -101,21 +106,52 @@ function startEdit(row) {
     remark: row.remark || ''
   })
   editingId.value = row.id
+  testInput.value = ''
+  testOutput.value = ''
   open.value = true
 }
 
-async function save() {
+function requiredModel() {
   if (!form.name.trim() || !form.modelCode.trim() || !form.baseUrl.trim() || !form.apiKey.trim()) {
     ElMessage.warning('请把名称、模型名、接口地址和密钥填完整')
-    return
+    return null
   }
-  saving.value = true
-  const body = {
+  return {
     ...form,
     contextWindow: Number(form.contextWindow),
     timeoutSeconds: Number(form.timeoutSeconds),
     remark: form.remark
   }
+}
+
+async function runTest() {
+  const model = requiredModel()
+  if (!model) {
+    return
+  }
+  if (!testInput.value.trim()) {
+    ElMessage.warning('请输入测试信息')
+    return
+  }
+  testing.value = true
+  testOutput.value = ''
+  try {
+    const data = await testModel(model, testInput.value.trim())
+    testOutput.value = data.reply || '模型没有返回内容'
+  } catch (error) {
+    testOutput.value = ''
+    ElMessage.error(error.message || '测试失败')
+  } finally {
+    testing.value = false
+  }
+}
+
+async function save() {
+  const body = requiredModel()
+  if (!body) {
+    return
+  }
+  saving.value = true
   try {
     if (editingId.value == null) {
       await createModel(body)
@@ -239,38 +275,66 @@ async function remove(row) {
       </div>
     </el-card>
 
-    <el-drawer v-model="open" :title="editingId == null ? '创建模型' : '编辑模型'" size="440px">
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="名称">
-          <el-input v-model="form.name" maxlength="64" />
-        </el-form-item>
-        <el-form-item label="模型名">
-          <el-input v-model="form.modelCode" maxlength="128" placeholder="qwen3-8b" />
-        </el-form-item>
-        <el-form-item label="接口地址">
-          <el-input v-model="form.baseUrl" maxlength="255" placeholder="http://127.0.0.1:1234/v1" />
-          <p class="field-hint">填到 /v1 为止即可，带 /chat/completions 也能自动识别</p>
-        </el-form-item>
-        <el-form-item label="密钥">
-          <el-input v-model="form.apiKey" maxlength="255" />
-        </el-form-item>
-        <el-form-item label="上下文窗口">
-          <el-input-number v-model="form.contextWindow" :min="1" :precision="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="超时(秒)">
-          <el-input-number v-model="form.timeoutSeconds" :min="1" :precision="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.enabled" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" maxlength="255" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
-        </el-form-item>
-      </el-form>
+    <el-dialog
+      v-model="open"
+      :title="editingId == null ? '创建模型' : '编辑模型'"
+      width="960px"
+      align-center
+      append-to-body
+    >
+      <div class="model-dialog">
+        <el-form :model="form" label-width="100px">
+          <el-form-item label="名称" required>
+            <el-input v-model="form.name" maxlength="64" />
+          </el-form-item>
+          <el-form-item label="模型名" required>
+            <el-input v-model="form.modelCode" maxlength="128" placeholder="qwen3-8b" />
+          </el-form-item>
+          <el-form-item label="接口地址" required>
+            <el-input v-model="form.baseUrl" maxlength="255" placeholder="http://127.0.0.1:1234/v1" />
+            <p class="field-hint">填到 /v1 为止即可，带 /chat/completions 也能自动识别</p>
+          </el-form-item>
+          <el-form-item label="密钥" required>
+            <el-input v-model="form.apiKey" maxlength="255" />
+          </el-form-item>
+          <el-form-item label="上下文窗口">
+            <el-input-number v-model="form.contextWindow" :min="1" :precision="0" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="超时(秒)">
+            <el-input-number v-model="form.timeoutSeconds" :min="1" :precision="0" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="启用">
+            <el-switch v-model="form.enabled" />
+          </el-form-item>
+          <el-form-item label="备注">
+            <el-input v-model="form.remark" maxlength="255" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
+          </el-form-item>
+        </el-form>
+        <section class="model-test">
+          <div class="model-test-head">
+            <span>测试模型</span>
+            <el-button type="primary" :loading="testing" @click="runTest">测试模型</el-button>
+          </div>
+          <el-input
+            v-model="testInput"
+            type="textarea"
+            :autosize="{ minRows: 5, maxRows: 8 }"
+            placeholder="输入要发给模型的内容"
+          />
+          <span class="model-test-label">模型返回</span>
+          <el-input
+            :model-value="testOutput"
+            type="textarea"
+            readonly
+            :autosize="{ minRows: 6, maxRows: 10 }"
+            placeholder="模型返回内容"
+          />
+        </section>
+      </div>
       <template #footer>
         <el-button @click="open = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
-    </el-drawer>
+    </el-dialog>
   </div>
 </template>

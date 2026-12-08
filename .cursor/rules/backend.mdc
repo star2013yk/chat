@@ -1,0 +1,54 @@
+---
+description: 后端接口的 REST 风格、编译交付和建表脚本
+alwaysApply: true
+---
+
+# 接口
+
+资源名写在类上的 `@RequestMapping`，方法只声明 HTTP 方法和相对路径。`@RestController` 的 value 是 Bean 名字，不会成为 URL。
+
+路径用复数名词，例如 `/api/models`、`/api/model-configs`、`/api/chats`。不要加 `/admin`，也不要把 `enabled`、`test`、`stream`、`talk` 这类动作写进路径。
+
+- 集合：`GET` 分页，`POST` 新增并返回 201
+- 单个：`GET /{id}`、`PUT /{id}`、`DELETE /{id}`（删除返回 204）
+- 只改一个字段用 `PATCH /{id}`，例如启用状态
+- 筛选放查询参数：`GET /api/models?enabled=true`。对话页要的短列表用 `GET /api/models?summary=true`，仍是同一个资源
+- 只有一份的资源用单数，例如 `GET /api/default`、`PUT /api/default/{id}` 返回 204
+- 系统提示词：`/api/model-prompts`，对话下拉是 `GET /api/model-prompts?summary=true`
+- 一次调用产生的结果用名词集合：`POST /api/model-trials`、`POST /api/model-trials/configs`、`POST /api/talks`、`POST /api/chats`、`POST /api/chats/streams`
+
+前端请求路径和这里保持一致。
+
+# 新建文件要加入暂存区
+
+在仓库里新建文件后，用 `git add` 把该文件加入暂存区。不要只留在工作区。
+
+只添加这次新建的文件。不要 `git add` 已经修改的旧文件，也不要提交，除非用户明确要求提交。
+
+密钥和本地配置不要加入暂存区，例如 `application-local.yml`、`.env`。
+
+# 只编译
+
+改 `chat-be` 时，交付标准是编译通过。用户会自己启动后端验收，不要为了交付运行 `ChatBeApplication` 或访问 `localhost:8080`。
+
+如果为了确认某个行为临时启动了后端，确认完关掉这次启动的进程。用户已经开着的 `8080` 不要停。
+
+在 `chat-be` 目录执行：
+
+```bash
+mvn -q -DskipTests compile
+```
+
+改了 `src/test` 时再编译测试代码：
+
+```bash
+mvn -q -DskipTests test-compile
+```
+
+编译失败就修到通过。编译通过后不要留着后端进程。
+
+# 改表只加脚本，不连库
+
+表结构有变更时，不要连接数据库，也不要执行 `ALTER`、`UPDATE` 或其他 SQL。
+
+在 `chat-be/src/main/resources/db` 新增一个脚本，交给用户自己执行。脚本按变更顺序命名，例如 `2026-12-06-move-temperature.sql`。同时改 `ai_model.sql`，让新建库和变更后的结构一致。

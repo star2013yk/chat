@@ -1,7 +1,8 @@
 package com.chat.openai.base;
 
+import com.chat.common.StringUtil;
 import com.chat.model.AiModel;
-import com.chat.model.response.AiModelConfig;
+import com.chat.model.response.model.AiModelConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -16,14 +17,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * 模型客户端工厂：一行"模型 + 配置"对应一个现成的 ChatClient。
+ * 模型客户端工厂。模型必传，配置可以没有。
  *
- * <p>为什么按配置缓存而不是按模型：Spring AI 2.0 的模型层不把请求 options 和自己拆开的字段合并，
- * 只要请求带了 options 就整体替换。所以采样参数必须和连接信息放进同一份 options，
- * 一份配置生成一个客户端最省心。ChatClient 内部持有 HTTP 连接池，构建昂贵，必须复用。
+ * <p>为什么采样参数和连接信息放进同一份 options：Spring AI 2.0 的模型层不把请求 options
+ * 和自己拆开的字段合并，只要请求带了 options 就整体替换。ChatClient 内部持有 HTTP 连接池，
+ * 构建昂贵，按“模型 + 配置”复用。
  *
- * <p>失效靠两张表的 updated_at：改模型（地址/密钥/超时）或改配置（温度/提示词）都会让
- * 对应行的时间戳变化，下一次调用自然重建，不需要重启也不需要手动刷新。
+ * <p>失效靠 updated_at：改模型或改配置都会让对应行的时间戳变化，下一次调用自然重建。
+ * systemPrompt 先留在构建参数上，当前调用方传空，后面再接真正的提示词来源。
  */
 @Slf4j
 @Component
@@ -34,56 +35,66 @@ public class ChatClientFactory {
     /** 已经带版本段的根地址，例如 /v1、/v2、/v1beta */
     private static final Pattern VERSION_SEGMENT = Pattern.compile("/v\\d+[^/]*$", Pattern.CASE_INSENSITIVE);
 
-    private record Cached(long modelId, LocalDateTime modelVersion,
-                          LocalDateTime configVersion, ChatClient client) {}
+    private record CacheKey(long modelId, Long configId) {}
 
-    private final Map<Long, Cached> clients = new ConcurrentHashMap<>();
+    private record Cached(LocalDateTime modelVersion, LocalDateTime configVersion,
+                          String systemPrompt, ChatClient client) {}
 
-    /** 取一次对话用的客户端，配置没变就复用，变了就重建。 */
-    public ChatClient of(AiModel model, AiModelConfig config) {
-        Cached cached = clients.get(config.id());
-        // 两边的时间戳都没变才算命中；并发下最多重复构建一次，两个实例都能用
+    private final Map<CacheKey, Cached> clients = new ConcurrentHashMap<>();
+
+    /**
+     * 取一次对话用的客户端。模型必传；配置为空时只用模型上的连接信息。
+     * systemPrompt 有内容时写成默认系统提示词，为空则不设置。
+     */
+    public ChatClient of(AiModel model, AiModelConfig config, String systemPrompt) {
+        // 还没入库的模型或配置没有主键，例如弹窗里的连通性测试，不进缓存
+        if (model.id() == null || (config != null && config.id() == null)) {
+            return build(model, config, systemPrompt);
+        }
+        CacheKey key = new CacheKey(model.id(), config == null ? null : config.id());
+        LocalDateTime configVersion = config == null ? null : config.updatedAt();
+        Cached cached = clients.get(key);
         if (cached != null
-                && cached.modelId() == model.id()
                 && Objects.equals(cached.modelVersion(), model.updatedAt())
-                && Objects.equals(cached.configVersion(), config.updatedAt())) {
+                && Objects.equals(cached.configVersion(), configVersion)
+                && Objects.equals(cached.systemPrompt(), systemPrompt)) {
             return cached.client();
         }
-        ChatClient client = build(model, config);
-        clients.put(config.id(), new Cached(model.id(), model.updatedAt(), config.updatedAt(), client));
+        ChatClient client = build(model, config, systemPrompt);
+        clients.put(key, new Cached(model.updatedAt(), configVersion, systemPrompt, client));
         return client;
     }
 
-    /** 删除模型时调用，把挂在它下面的配置客户端一起清掉。 */
+    /** 删除模型时调用，把用过这个模型的客户端清掉。 */
     public void evictModel(long modelId) {
-        clients.values().removeIf(cached -> cached.modelId() == modelId);
+        clients.keySet().removeIf(key -> key.modelId() == modelId);
     }
 
-    private ChatClient build(AiModel model, AiModelConfig config) {
-        // 连接信息和采样参数放进同一份 options，避免分层后互相覆盖
+    private ChatClient build(AiModel model, AiModelConfig config, String systemPrompt) {
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
                 .apiKey(model.apiKey())
                 .baseUrl(normalizeBaseUrl(model.baseUrl()))
                 .model(model.modelCode())
                 .timeout(timeoutOf(model))
-                .maxRetries(0)     // 对话不重试，避免一次请求长时间挂住
-                .streamUsage(true); // 流式也要用量统计，非流式请求不受影响
+                .maxRetries(0)
+                .streamUsage(true);
 
-        options.temperature(config.temperature());
-        if (config.topP() != null) {
-            options.topP(config.topP());
-        }
-        if (config.maxTokens() != null) {
-            options.maxTokens(config.maxTokens());
+        if (config != null) {
+            options.temperature(config.temperature());
+            if (config.topP() != null) {
+                options.topP(config.topP());
+            }
+            if (config.maxTokens() != null) {
+                options.maxTokens(config.maxTokens());
+            }
         }
 
         ChatClient.Builder client = ChatClient.builder(
                 OpenAiChatModel.builder().options(options.build()).build());
-        if (hasText(config.systemPrompt())) {
-            // 写成默认提示词，调用方还可以在 prompt 上覆盖
-            client = client.defaultSystem(config.systemPrompt());
+        if (StringUtil.hasText(systemPrompt)) {
+            client = client.defaultSystem(systemPrompt);
         }
-        log.info("构建模型客户端: configId={}, model={}", config.id(), model.modelCode());
+        log.info("构建模型客户端: model={}, configId={}", model.modelCode(), config == null ? null : config.id());
         return client.build();
     }
 
@@ -94,25 +105,12 @@ public class ChatClientFactory {
 
     /** 根地址或完整的 /chat/completions 地址，都归一化成 SDK 需要的形式。 */
     public static String normalizeBaseUrl(String baseUrl) {
-        String value = stripTrailingSlashes(baseUrl.trim());
-        // 直接粘了完整补全地址时先去掉接口段，否则 SDK 会再拼一次 /chat/completions 导致 404
-        value = stripTrailingSlashes(COMPLETIONS_PATH.matcher(value).replaceFirst(""));
-        // openai-java SDK 直接用 baseUrl 拼路径，版本段需要我们自己补
+        String value = StringUtil.stripTrailingSlashes(baseUrl.trim());
+        value = StringUtil.stripTrailingSlashes(COMPLETIONS_PATH.matcher(value).replaceFirst(""));
         if (!VERSION_SEGMENT.matcher(value).find()) {
             value = value + "/v1";
         }
         return value;
     }
 
-    private static String stripTrailingSlashes(String value) {
-        String trimmed = value;
-        while (trimmed.endsWith("/")) {
-            trimmed = trimmed.substring(0, trimmed.length() - 1);
-        }
-        return trimmed;
-    }
-
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
-    }
 }

@@ -26,7 +26,7 @@ OpenAI 层只负责发请求。`OpenAiChatService` 做一次性补全，带回�
 
 ## 一次性回答
 
-页面是 `/`，接口是 `POST /api/chat`。请求里带模型、配置和完整历史，最后一条必须是用户输入。
+页面是 `/`，接口是 `POST /api/chats`。请求里带模型、配置和完整历史，最后一条必须是用户输入。
 
 `ChatService` 先确认模型存在且已启用，配置已启用并且属于这个模型。不过这一关就返回普通错误，不会去打模型。通过之后把模型、配置和消息交给 `OpenAiChatService`。
 
@@ -38,7 +38,7 @@ OpenAI 层只负责发请求。`OpenAiChatService` 做一次性补全，带回�
 
 ## 流式回答
 
-页面是 `/stream`，接口是 `POST /api/chat/stream`。模型和配置的校验与一次性回答相同，仍然先在 `ChatService` 里做完。参数不对时还是普通 JSON 错误，不是流。
+页面是 `/stream`，接口是 `POST /api/chats/streams`。模型和配置的校验与一次性回答相同，仍然先在 `ChatService` 里做完。参数不对时还是普通 JSON 错误，不是流。
 
 校验通过后，`OpenAiChatFlowService` 只把流组装好，这时候还没有请求模型。真正发出 HTTP 请求，是控制器订阅这条流的时候。耗时也从订阅开始算，而不是从创建这条流开始算。
 

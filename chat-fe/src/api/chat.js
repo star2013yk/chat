@@ -1,5 +1,5 @@
 export async function fetchEnabledModels() {
-  const response = await fetch('/api/models/enabled')
+  const response = await fetch('/api/models?summary=true')
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.message || '无法读取模型')
@@ -7,8 +7,17 @@ export async function fetchEnabledModels() {
   return data
 }
 
-export async function fetchEnabledConfigs(modelId) {
-  const response = await fetch(`/api/models/${modelId}/configs`)
+export async function fetchModelPrompts() {
+  const response = await fetch('/api/model-prompts?summary=true')
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(data.message || '无法读取系统提示词')
+  }
+  return data
+}
+
+export async function fetchEnabledConfigs() {
+  const response = await fetch('/api/model-configs?summary=true')
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.message || '无法读取模型配置')
@@ -17,7 +26,7 @@ export async function fetchEnabledConfigs(modelId) {
 }
 
 export async function sendTalk(messages) {
-  const response = await fetch('/api/talk', {
+  const response = await fetch('/api/talks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages })
@@ -29,11 +38,11 @@ export async function sendTalk(messages) {
   return data
 }
 
-export async function sendMessage(modelId, configId, messages) {
-  const response = await fetch('/api/chat', {
+export async function sendMessage(modelId, configId, promptId, messages) {
+  const response = await fetch('/api/chats', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ modelId, configId, messages })
+    body: JSON.stringify({ modelId, configId, promptId, messages })
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -42,14 +51,14 @@ export async function sendMessage(modelId, configId, messages) {
   return data
 }
 
-export async function sendMessageStream(modelId, configId, messages, handlers) {
-  const response = await fetch('/api/chat/stream', {
+export async function sendMessageStream(modelId, configId, promptId, messages, handlers) {
+  const response = await fetch('/api/chats/streams', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream'
     },
-    body: JSON.stringify({ modelId, configId, messages })
+    body: JSON.stringify({ modelId, configId, promptId, messages })
   })
   if (!response.ok || !response.body) {
     const data = await response.json().catch(() => ({}))

@@ -1,0 +1,33 @@
+---
+description: 前端请求路径与页面交付方式
+alwaysApply: true
+---
+
+# 请求路径
+
+调用后端时使用资源路径，和后端 `@RequestMapping` 一致。不要写 `/admin`，也不要在路径里加动作。
+
+- 模型：`/api/models`，启用状态用 `PATCH /api/models/{id}`
+- 对话页模型摘要：`GET /api/models?summary=true`
+- 配置：`/api/model-configs`，摘要是 `GET /api/model-configs?summary=true`
+- 系统提示词：`/api/model-prompts`，对话下拉是 `GET /api/model-prompts?summary=true`
+- 默认模型：`GET /api/default`，`PUT /api/default/{id}`
+- 试调用：`POST /api/model-trials`；试配置是 `POST /api/model-trials/configs`
+- 对话：`POST /api/chats`，流式是 `POST /api/chats/streams`
+- 工厂试对话：`POST /api/talks`
+
+页面地址（`/`、`/stream`、`/admin/models`）是界面路由，不跟着接口资源改。
+
+# 页面交付
+
+负责把页面写完。用户会自己启动前端查看效果，不要为了交付留着开发服务器。
+
+需要看页面效果时可以临时启动，在 `chat-fe` 目录执行：
+
+```bash
+npm run dev
+```
+
+开发服务器端口是 `5173`。验证结束后关掉这次启动的进程。
+
+只关闭自己启动的服务。用户原本已经开着的 `5173` 或后端 `8080` 不要停。

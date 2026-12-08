@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { fetchEnabledConfigs, fetchEnabledModels, sendMessage, sendMessageStream } from '../api/chat'
+import { fetchEnabledConfigs, fetchEnabledModels, fetchModelPrompts, sendMessage, sendMessageStream } from '../api/chat'
 
 function clock() {
   const now = new Date()
@@ -12,6 +12,8 @@ function conversationState() {
     modelId: null,
     configs: [],
     configId: null,
+    prompts: [],
+    promptId: null,
     messages: [],
     exchanges: [],
     sending: false,
@@ -27,35 +29,36 @@ function conversationActions() {
         if (!this.models.some((item) => item.id === this.modelId)) {
           this.modelId = this.models[0]?.id ?? null
         }
+        await Promise.all([this.loadConfigs(), this.loadPrompts()])
         if (this.models.length === 0) {
-          this.configs = []
-          this.configId = null
           this.error = '还没有启用的模型，先到大模型管理里启用一个'
-          return
         }
-        await this.loadConfigs()
       } catch (error) {
         this.error = error.message || '无法读取模型'
       }
     },
     async loadConfigs() {
-      if (this.modelId == null) {
-        this.configs = []
-        this.configId = null
-        return
-      }
       try {
-        this.configs = await fetchEnabledConfigs(this.modelId)
+        this.configs = await fetchEnabledConfigs()
         if (!this.configs.some((item) => item.id === this.configId)) {
           this.configId = this.configs[0]?.id ?? null
-        }
-        if (this.configs.length === 0) {
-          this.error = '这个模型还没有启用的配置'
         }
       } catch (error) {
         this.configs = []
         this.configId = null
         this.error = error.message || '无法读取模型配置'
+      }
+    },
+    async loadPrompts() {
+      try {
+        this.prompts = await fetchModelPrompts()
+        if (!this.prompts.some((item) => item.id === this.promptId)) {
+          this.promptId = null
+        }
+      } catch (error) {
+        this.prompts = []
+        this.promptId = null
+        this.error = error.message || '无法读取系统提示词'
       }
     },
     async selectModel(id) {
@@ -66,13 +69,21 @@ function conversationActions() {
       this.messages = []
       this.exchanges = []
       this.error = ''
-      await this.loadConfigs()
     },
     selectConfig(id) {
       if (this.sending || id === this.configId) {
         return
       }
       this.configId = id
+      this.messages = []
+      this.exchanges = []
+      this.error = ''
+    },
+    selectPrompt(id) {
+      if (this.sending || id === this.promptId) {
+        return
+      }
+      this.promptId = id
       this.messages = []
       this.exchanges = []
       this.error = ''
@@ -90,7 +101,7 @@ function conversationActions() {
 
 function beginTurn(store, text) {
   const content = text.trim()
-  if (!content || store.sending || store.modelId == null || store.configId == null) {
+  if (!content || store.sending || store.modelId == null) {
     return null
   }
   store.error = ''
@@ -130,7 +141,7 @@ export const useChatStore = defineStore('chat', {
         return
       }
       try {
-        const data = await sendMessage(this.modelId, this.configId, turn.history)
+        const data = await sendMessage(this.modelId, this.configId, this.promptId, turn.history)
         finishExchange(this, turn.index, turn.content, data)
         this.messages.push({ role: 'assistant', content: data.reply || '模型没有返回内容', time: clock() })
       } catch (error) {
@@ -184,7 +195,7 @@ export const useStreamChatStore = defineStore('stream-chat', {
         }
       })()
       try {
-        await sendMessageStream(this.modelId, this.configId, turn.history, {
+        await sendMessageStream(this.modelId, this.configId, this.promptId, turn.history, {
           onDelta: (chunk) => {
             queued += chunk
             notify()
