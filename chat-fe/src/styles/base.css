@@ -579,6 +579,60 @@ a.ghost.link {
   color: #409eff;
 }
 
+.page-tab.pinned .tab-pin {
+  transform: rotate(-45deg);
+}
+
+.tab-ctx-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+}
+
+.tab-ctx {
+  position: fixed;
+  min-width: 180px;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.tab-ctx button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: #303133;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tab-ctx button:hover:not(:disabled) {
+  background: #f5f7fa;
+}
+
+.tab-ctx button:disabled {
+  color: #c0c4cc;
+  cursor: not-allowed;
+}
+
+.tab-ctx .el-icon {
+  font-size: 14px;
+  color: inherit;
+}
+
+.tab-ctx-line {
+  height: 1px;
+  margin: 6px 0;
+  background: #f0f0f0;
+}
+
 .admin-crumb {
   color: rgb(31, 31, 31);
 }
