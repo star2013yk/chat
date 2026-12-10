@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: chat-be
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
   mvc:
     async:
       # 流式回答走异步请求，避免容器默认 30 秒把长回复掐断
