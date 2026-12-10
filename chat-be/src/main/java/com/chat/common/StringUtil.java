@@ -1,6 +1,7 @@
 package com.chat.common;
 
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 public final class StringUtil {
 
@@ -29,5 +30,16 @@ public final class StringUtil {
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }
         return trimmed;
+    }
+
+    /** 获取文件尾部类型 **/
+    public static String extension(String filename) {
+        int slash = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\'));
+        String name = slash >= 0 ? filename.substring(slash + 1) : filename;
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || dot == name.length() - 1) {
+            return "";
+        }
+        return name.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 }

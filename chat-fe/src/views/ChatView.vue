@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChatDotRound, ChatLineRound, Cpu, Lightning, User } from '@element-plus/icons-vue'
+import { ChatDotRound, ChatLineRound, Cpu, Document, Lightning, User } from '@element-plus/icons-vue'
 import AppShell from '../layouts/AppShell.vue'
 import { useChatStore, useStreamChatStore } from '../stores/chat'
 
@@ -108,6 +108,10 @@ function formatElapsed(value) {
       <el-menu-item index="/stream">
         <el-icon><Lightning /></el-icon>
         <span>流式回答</span>
+      </el-menu-item>
+      <el-menu-item index="/parse">
+        <el-icon><Document /></el-icon>
+        <span>文件解析</span>
       </el-menu-item>
     </template>
     <template #crumb>对话 / {{ crumb }}</template>

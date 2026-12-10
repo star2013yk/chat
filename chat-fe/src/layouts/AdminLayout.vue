@@ -1,13 +1,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Box, Close, Coin, Document, EditPen, Expand, Fold, HomeFilled, Setting } from '@element-plus/icons-vue'
 import {
   Back,
   Box,
   Close,
   Coin,
   Document,
+  EditPen,
   Expand,
   Fold,
   FullScreen,
