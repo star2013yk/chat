@@ -6,6 +6,7 @@ import ModelView from '../views/ModelView.vue'
 import ModelConfigView from '../views/ModelConfigView.vue'
 import ModelPromptView from '../views/ModelPromptView.vue'
 import RedisCacheView from '../views/RedisCacheView.vue'
+import FileParseView from '../views/FileParseView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -24,6 +25,11 @@ const router = createRouter({
       path: '/talk',
       name: 'talk',
       component: TalkView
+    },
+    {
+      path: '/parse',
+      name: 'parse',
+      component: FileParseView
     },
     {
       path: '/admin',

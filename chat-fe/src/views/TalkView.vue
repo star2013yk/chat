@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChatDotRound, ChatLineRound, Cpu, Lightning, User } from '@element-plus/icons-vue'
+import { ChatDotRound, ChatLineRound, Cpu, Document, Lightning, User } from '@element-plus/icons-vue'
 import AppShell from '../layouts/AppShell.vue'
 import { sendTalk } from '../api/chat'
 
@@ -79,6 +79,10 @@ function clear() {
       <el-menu-item index="/stream">
         <el-icon><Lightning /></el-icon>
         <span>流式回答</span>
+      </el-menu-item>
+      <el-menu-item index="/parse">
+        <el-icon><Document /></el-icon>
+        <span>文件解析</span>
       </el-menu-item>
     </template>
     <template #crumb>对话 / 普通对话</template>
