@@ -1,10 +1,10 @@
 package com.chat.openai;
 
 import com.chat.model.AiModel;
-import com.chat.model.response.AiModelConfig;
-import com.chat.model.response.ChatTurn;
+import com.chat.model.response.model.AiModelConfig;
+import com.chat.model.response.talk.ChatTurn;
 import com.chat.openai.base.ChatClientFactory;
-import com.chat.openai.base.DefaultOpenAiService;
+import com.chat.service.model.DefaultOpenAiService;
 import com.chat.openai.model.OpenAiCompletion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -21,9 +21,9 @@ public class OpenAiChatService {
 
     private final DefaultOpenAiService clients;
 
-    /** 用指定模型和配置完成一次补全。系统提示词用客户端上的默认值。 */
-    public OpenAiCompletion complete(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-        return invoke(clients.client(model, config).prompt().messages(ChatMessages.from(turns)));
+    /** 用指定模型完成一次补全。配置和系统提示词都可以没有。 */
+    public OpenAiCompletion complete(AiModel model, AiModelConfig config, String systemPrompt, List<ChatTurn> turns) {
+        return invoke(clients.client(model, config, systemPrompt).prompt().messages(ChatMessages.from(turns)));
     }
 
     private OpenAiCompletion invoke(ChatClient.ChatClientRequestSpec spec) {

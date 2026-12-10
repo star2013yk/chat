@@ -41,22 +41,17 @@ function text(value) {
         </div>
       </template>
       <el-empty v-if="!loading && failed" description="无法读取 Redis 缓存" />
-      <el-empty v-else-if="!loading && !snapshot" description="Redis 里还没有默认配置" />
+      <el-empty v-else-if="!loading && !snapshot" description="Redis 里还没有默认模型" />
       <el-descriptions v-else-if="snapshot" :column="2" border>
         <el-descriptions-item label="模型主键">{{ snapshot.modelId }}</el-descriptions-item>
-        <el-descriptions-item label="配置主键">{{ snapshot.configId }}</el-descriptions-item>
         <el-descriptions-item label="名称">{{ snapshot.name }}</el-descriptions-item>
         <el-descriptions-item label="模型名">{{ snapshot.modelCode }}</el-descriptions-item>
+        <el-descriptions-item label="超时(秒)">{{ text(snapshot.timeoutSeconds) }}</el-descriptions-item>
         <el-descriptions-item label="接口地址" :span="2">{{ snapshot.baseUrl }}</el-descriptions-item>
         <el-descriptions-item label="密钥" :span="2">{{ snapshot.apiKey }}</el-descriptions-item>
-        <el-descriptions-item label="超时(秒)">{{ text(snapshot.timeoutSeconds) }}</el-descriptions-item>
-        <el-descriptions-item label="温度">{{ snapshot.temperature }}</el-descriptions-item>
-        <el-descriptions-item label="topP">{{ text(snapshot.topP) }}</el-descriptions-item>
-        <el-descriptions-item label="最大 token">{{ text(snapshot.maxTokens) }}</el-descriptions-item>
-        <el-descriptions-item label="系统提示词" :span="2">{{ text(snapshot.systemPrompt) }}</el-descriptions-item>
         <el-descriptions-item label="写入时间" :span="2">{{ snapshot.savedAt }}</el-descriptions-item>
       </el-descriptions>
-      <p class="field-hint">普通对话使用的是这份缓存。在模型或配置里重新设为默认后，这里才会更新。</p>
+      <p class="field-hint">普通对话使用的是这份模型缓存。在模型管理里重新设为默认后，这里才会更新。</p>
     </el-card>
   </div>
 </template>

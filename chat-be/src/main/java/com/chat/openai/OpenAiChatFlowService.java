@@ -1,9 +1,9 @@
 package com.chat.openai;
 
 import com.chat.model.AiModel;
-import com.chat.model.response.AiModelConfig;
-import com.chat.model.response.ChatTurn;
-import com.chat.openai.base.DefaultOpenAiService;
+import com.chat.model.response.model.AiModelConfig;
+import com.chat.model.response.talk.ChatTurn;
+import com.chat.service.model.DefaultOpenAiService;
 import com.chat.openai.model.ChatStreamEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.metadata.Usage;
@@ -20,10 +20,10 @@ public class OpenAiChatFlowService {
 
     private final DefaultOpenAiService clients;
 
-    /** 用已经取好的模型和配置订阅输出，转成前端可以逐段渲染的事件流。 */
-    public Flux<ChatStreamEvent> stream(AiModel model, AiModelConfig config, List<ChatTurn> turns) {
-        // 这里只组装流，真正请求模型发生在调用方订阅之后。系统提示词用客户端上的默认值。
-        Flux<ChatResponse> responses = clients.client(model, config)
+    /** 用已经取好的模型订阅输出，转成前端可以逐段渲染的事件流。配置和系统提示词都可以没有。 */
+    public Flux<ChatStreamEvent> stream(AiModel model, AiModelConfig config, String systemPrompt, List<ChatTurn> turns) {
+        // 这里只组装流，真正请求模型发生在调用方订阅之后。
+        Flux<ChatResponse> responses = clients.client(model, config, systemPrompt)
                 .prompt()
                 .messages(ChatMessages.from(turns))
                 .stream()

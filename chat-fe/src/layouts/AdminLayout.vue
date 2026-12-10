@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Box, Close, Coin, Document, EditPen, Expand, Fold, HomeFilled, Setting } from '@element-plus/icons-vue'
 import {
   Back,
   Box,
@@ -23,6 +24,7 @@ import AppShell from './AppShell.vue'
 const PAGES = {
   '/admin/models': '模型信息',
   '/admin/model-configs': '模型配置',
+  '/admin/model-prompts': '系统提示词',
   '/admin/redis-cache': 'Redis缓存配置'
 }
 
@@ -46,6 +48,12 @@ const crumbs = computed(() => {
     return [
       { label: '模型管理', icon: Box },
       { label: '模型配置', icon: Setting }
+    ]
+  }
+  if (route.path === '/admin/model-prompts') {
+    return [
+      { label: '模型管理', icon: Box },
+      { label: '系统提示词', icon: EditPen }
     ]
   }
   if (route.path === '/admin/redis-cache') {
@@ -232,6 +240,10 @@ function closeAll() {
         <el-menu-item index="/admin/model-configs">
           <el-icon><Setting /></el-icon>
           <span>模型配置</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/model-prompts">
+          <el-icon><EditPen /></el-icon>
+          <span>系统提示词</span>
         </el-menu-item>
       </el-sub-menu>
       <el-menu-item index="/admin/redis-cache">

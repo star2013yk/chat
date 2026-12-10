@@ -1,6 +1,6 @@
 package com.chat.openai;
 
-import com.chat.model.response.ChatTurn;
+import com.chat.model.response.talk.ChatTurn;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
