@@ -1,8 +1,9 @@
 package com.chat.file.parser;
 
-import com.chat.file.FileKind;
-import com.chat.file.FileParseFailure;
-import com.chat.file.FileParser;
+import com.chat.file.entity.FileKind;
+import com.chat.file.entity.FileParseFailure;
+import com.chat.file.factory.FileParser;
+
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
@@ -16,11 +17,13 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class TextFileParser implements FileParser {
 
+    /** 当前解析器负责的文件类型。 */
     @Override
     public FileKind kind() {
         return FileKind.TEXT;
     }
 
+    /** 按字符编码解码纯文本，失败时不改走 Tika。 */
     @Override
     public String parse(byte[] content, String filename) {
         try {
@@ -30,6 +33,10 @@ public class TextFileParser implements FileParser {
         }
     }
 
+    /**
+     * 依次按 UTF-8 BOM、UTF-16LE BOM、UTF-16BE BOM 判断编码；
+     * 没有 BOM 时先严格按 UTF-8 解码，出现非法字节再按 GB18030 解码。
+     */
     private static String decode(byte[] content) {
         if (content.length >= 3
                 && (content[0] & 0xFF) == 0xEF

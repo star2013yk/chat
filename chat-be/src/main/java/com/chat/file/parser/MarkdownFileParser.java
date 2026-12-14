@@ -1,8 +1,9 @@
 package com.chat.file.parser;
 
-import com.chat.file.FileKind;
-import com.chat.file.FileParseFailure;
-import com.chat.file.FileParser;
+import com.chat.file.entity.FileKind;
+import com.chat.file.entity.FileParseFailure;
+import com.chat.file.factory.FileParser;
+
 import org.springframework.ai.document.Document;
 import org.springframework.ai.reader.markdown.MarkdownDocumentReader;
 import org.springframework.ai.reader.markdown.config.MarkdownDocumentReaderConfig;
@@ -15,11 +16,16 @@ import java.util.stream.Collectors;
 @Component
 public class MarkdownFileParser implements FileParser {
 
+    /** 当前解析器负责的文件类型。 */
     @Override
     public FileKind kind() {
         return FileKind.MARKDOWN;
     }
 
+    /**
+     * 抽取 Markdown 正文文本。
+     * 任何解析异常都不再改走 Tika。
+     */
     @Override
     public String parse(byte[] content, String filename) {
         try {

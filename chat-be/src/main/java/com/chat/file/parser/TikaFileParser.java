@@ -1,8 +1,8 @@
 package com.chat.file.parser;
 
-import com.chat.file.FileKind;
-import com.chat.file.FileParseFailure;
-import com.chat.file.FileParser;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
 import org.apache.tika.exception.EncryptedDocumentException;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.exception.WriteLimitReachedException;
@@ -14,8 +14,9 @@ import org.apache.tika.sax.BodyContentHandler;
 import org.springframework.stereotype.Component;
 import org.xml.sax.SAXException;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
+import com.chat.file.entity.FileKind;
+import com.chat.file.entity.FileParseFailure;
+import com.chat.file.factory.FileParser;
 
 /** 旧版 Office 和主路径失败时的兜底。加密文件到这里同样直接失败。 */
 @Component
@@ -25,11 +26,16 @@ public class TikaFileParser implements FileParser {
 
     private final AutoDetectParser parser = new AutoDetectParser();
 
+    /** 当前解析器负责的文件类型。 */
     @Override
     public FileKind kind() {
         return FileKind.TIKA;
     }
 
+    /**
+     * 用 Tika 自动识别文件类型并抽取文本，最多保留 {@link #MAX_CHARS} 个字符。
+     * 这里已经是兜底，所有失败都不再改走其他解析器。
+     */
     @Override
     public String parse(byte[] content, String filename) {
         BodyContentHandler handler = new BodyContentHandler(MAX_CHARS);
@@ -52,6 +58,7 @@ public class TikaFileParser implements FileParser {
         }
     }
 
+    /** Tika 部分模块抛的是自己的加密异常而非公共类型，所以同时按类名匹配。 */
     private static boolean isEncrypted(Throwable exception) {
         Throwable current = exception;
         while (current != null) {

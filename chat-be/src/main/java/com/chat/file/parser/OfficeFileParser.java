@@ -1,8 +1,9 @@
 package com.chat.file.parser;
 
-import com.chat.file.FileKind;
-import com.chat.file.FileParseFailure;
-import com.chat.file.FileParser;
+import com.chat.file.entity.FileKind;
+import com.chat.file.entity.FileParseFailure;
+import com.chat.file.factory.FileParser;
+
 import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Cell;
@@ -31,11 +32,17 @@ public class OfficeFileParser implements FileParser {
         ZipSecureFile.setMaxEntrySize(64L * 1024 * 1024);
     }
 
+    /** 当前解析器负责的文件类型。 */
     @Override
     public FileKind kind() {
         return FileKind.OOXML;
     }
 
+    /**
+     * 按扩展名抽取 docx / xlsx / pptx 的文本。
+     * 扩展名不支持、压缩炸弹以外的普通异常可以改走 Tika；
+     * 文件加密或压缩炸弹时直接失败。
+     */
     @Override
     public String parse(byte[] content, String filename) {
         String ext = extension(filename);
@@ -58,6 +65,7 @@ public class OfficeFileParser implements FileParser {
         }
     }
 
+    /** 抽取 Word 正文（含表格）文本。 */
     private static String readDocx(byte[] content) throws IOException {
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(content));
              XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
@@ -65,6 +73,7 @@ public class OfficeFileParser implements FileParser {
         }
     }
 
+    /** 逐个工作表输出：第一行为表名，之后每行单元格用制表符分隔。 */
     private static String readXlsx(byte[] content) throws IOException {
         DataFormatter formatter = new DataFormatter();
         StringBuilder text = new StringBuilder();
@@ -86,6 +95,7 @@ public class OfficeFileParser implements FileParser {
         return text.toString();
     }
 
+    /** 抽取 PowerPoint 各页文本。 */
     private static String readPptx(byte[] content) throws IOException {
         try (XMLSlideShow show = new XMLSlideShow(new ByteArrayInputStream(content));
              XSLFExtractor extractor = new XSLFExtractor(show)) {
@@ -93,6 +103,7 @@ public class OfficeFileParser implements FileParser {
         }
     }
 
+    /** 沿异常链查找 POI 的 zip bomb 提示。 */
     private static boolean isZipBomb(Throwable exception) {
         Throwable current = exception;
         while (current != null) {
@@ -105,6 +116,7 @@ public class OfficeFileParser implements FileParser {
         return false;
     }
 
+    /** 取小写扩展名，没有扩展名时返回空串。 */
     private static String extension(String filename) {
         int dot = filename == null ? -1 : filename.lastIndexOf('.');
         if (dot < 0 || dot == filename.length() - 1) {
